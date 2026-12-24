@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Snöspurten</title>
+<meta name="claude:search" content="Ett rörelsespel i 3D för webbläsaren, en brain break för barn och vuxna. Spelaren hoppar, duckar och kliver i sidled framför webbkameran och en vinterklädd figur gör likadant på en snöig bana med tre filer. Endless runner i samma anda som Subway Surfers, med kalibrering efter kroppslängd, poäng, svit och reservstyrning med tangentbord.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+
+<!-- Import map: gör att "three" i JavaScript-koden pekar på en låst version på CDN. -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+
+<style>
+/* ---------- Färger och grund ---------- */
+:root{
+  color-scheme:light;
+  --ink:#12304f; --mjuk:#48647f; --sno:#ffffff; --is:#dcedf9; --is2:#b9d9ef; --rod:#d62839; --rod2:#a81c2b;
+  --rubrik:"Lilita One","Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#7fb0d4;color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+h1,h2,p,dl,dd,fieldset{margin:0;padding:0;border:0}
+h1,h2{font-family:var(--rubrik);font-weight:400;line-height:1.05}
+h1{font-size:clamp(40px,6vw,56px)}
+h2{font-size:clamp(30px,4vw,38px)}
+[hidden]{display:none!important}
+#scen{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+/* ---------- Knappar ---------- */
+button{font:800 17px/1.2 Nunito,system-ui,sans-serif;color:var(--ink);border:0;border-radius:16px;min-height:48px;padding:12px 20px;background:var(--is);cursor:pointer}
+button:hover{background:var(--is2)}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+/* --hold (0–1) fylls på när spelaren håller upp armarna och "trycker" på knappen på avstånd */
+.stor{--hold:0;color:#fff;background:linear-gradient(90deg,var(--rod2) calc(var(--hold)*100%),var(--rod) 0);font:400 23px/1.1 var(--rubrik);min-height:60px;box-shadow:0 5px 0 var(--rod2)}
+.stor:hover{background:linear-gradient(90deg,var(--rod2) calc(var(--hold)*100%),#c22333 0)}
+.stor:active{transform:translateY(3px);box-shadow:0 2px 0 var(--rod2)}
+.stor:disabled{opacity:.55;cursor:default}
+.rund{width:48px;height:48px;padding:0;border-radius:50%;background:#fff;display:grid;place-items:center}
+.rund svg{width:24px;height:24px}
+svg.ikon{fill:none;stroke:currentColor;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Paneler (meny, laddning, kalibrering, paus, resultat) ---------- */
+.panel{position:fixed;left:max(4vw,20px);top:50%;transform:translateY(-50%);width:min(440px,calc(100vw - 40px));max-height:calc(100% - 32px);overflow-y:auto;
+  background:var(--sno);border-radius:28px;padding:28px;display:grid;grid-auto-rows:max-content;gap:18px;box-shadow:0 18px 50px #12304f40}
+.panel p{color:var(--mjuk)}
+.rorelser{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;font-weight:800}
+.rorelser div{background:var(--is);border-radius:18px;padding:12px 6px 10px}
+.rorelser svg{width:52px;height:52px;display:block;margin:0 auto 4px}
+.val{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+legend{padding:0;margin-bottom:6px;font-weight:800}
+.seg{display:flex;background:var(--is);border-radius:14px;padding:4px}
+.seg label{flex:1;position:relative;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:44px;border-radius:11px;font-weight:800;font-size:15px}
+.seg input:checked+span{background:var(--ink);color:#fff}
+.rad{display:grid;gap:12px}
+.liten{font-size:14px;line-height:1.45}
+.fel{background:#fde4e6;color:#7a1220!important;border-radius:14px;padding:12px 14px}
+.stapel{height:16px;border-radius:8px;background:var(--is);overflow:hidden}
+.stapel i{display:block;height:100%;width:0;background:var(--rod);border-radius:8px}
+#kalPanel{width:min(560px,calc(100vw - 40px))}
+#kalPlats{position:relative;border-radius:18px;overflow:hidden;background:#12304f;height:min(clamp(150px,calc(100vh - 400px),378px),75vw - 48px);display:grid;place-items:center}
+#kalStatus{font-weight:800;color:var(--ink)}
+.resultat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.resultat div{background:var(--is);border-radius:18px;padding:12px 6px}
+.resultat dt{font-size:14px;color:var(--mjuk)}
+.resultat dd{font:400 28px/1.15 var(--rubrik)}
+#slutPoang{font:400 84px/1 var(--rubrik);color:var(--rod)}
+
+/* ---------- HUD under spelet ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;padding:18px 20px}
+#poangruta{position:absolute;left:20px;top:16px;color:#fff;text-shadow:0 2px 0 #12304f99,0 0 14px #12304f80}
+#poang{font:400 60px/1 var(--rubrik);display:block}
+#svit{font-weight:800;font-size:18px}
+#tid{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:min(300px,34vw);height:20px;border-radius:10px;background:#12304f80;overflow:hidden}
+#tid i{display:block;height:100%;background:#fff;border-radius:10px;transform-origin:left}
+#knappar{position:absolute;right:20px;top:16px;display:flex;gap:10px;pointer-events:auto;align-items:center}
+/* Signalen som visar nästa rörelse. --kvar går från 1 till 0 när hindret närmar sig */
+#signal{--kvar:1;position:absolute;left:50%;top:58px;transform:translateX(-50%);text-align:center;font:400 clamp(24px,3.8vh,40px)/1.1 var(--rubrik);white-space:nowrap}
+#signal span{display:inline-block;color:#fff;background:var(--ink);border-radius:14px;padding:7px 16px}
+#signal div{width:clamp(96px,15vh,160px);aspect-ratio:1;margin:0 auto 8px;border-radius:50%;padding:8px;background:conic-gradient(var(--rod) calc(var(--kvar)*360deg),#ffffff70 0)}
+#signal svg{display:block;width:100%;height:100%;border-radius:50%;background:#fff;color:var(--ink);padding:15%}
+#signal.nu div{transform:scale(1.14)}
+#signal.nu svg{background:var(--rod);color:#fff}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#fx b{position:absolute;font:400 44px/1 var(--rubrik);color:#fff;text-shadow:0 3px 0 var(--ink);animation:upp .9s ease-out forwards}
+#fx b.krock{color:#fff;text-shadow:0 3px 0 var(--rod2)}
+@keyframes upp{from{transform:translate(-50%,0) scale(.6)}25%{transform:translate(-50%,-30px) scale(1.15)}to{transform:translate(-50%,-110px) scale(1);opacity:0}}
+#blixt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 140px 50px var(--rod)}
+#stort{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;color:#fff;text-align:center;font:400 clamp(90px,24vw,220px)/1 var(--rubrik);text-shadow:0 6px 0 var(--ink),0 0 40px #12304f90}
+#kalPlats #stort{position:absolute;font-size:150px}
+#stort.text{font-size:clamp(40px,8vw,84px)}
+
+/* ---------- Kamerarutan (Picture-in-Picture) ---------- */
+#pip{position:fixed;left:20px;bottom:20px;width:clamp(150px,24vw,320px);border-radius:18px;overflow:hidden;background:#12304f;color:#fff;box-shadow:0 8px 26px #12304f66}
+#kamera{display:block;width:100%;height:auto}
+#kalPlats #kamera{width:100%;height:100%;object-fit:contain}
+#lage{padding:7px 12px;font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+#lage span:last-child{opacity:.75}
+
+/* Visa rätt delar i rätt läge */
+body:not([data-lage=spel]):not([data-lage=paus]) #hud>:not(#knappar){display:none}
+body:not([data-lage=spel]):not([data-lage=paus]) #pip,body:not(.harKamera) #pip{display:none}
+body:not([data-lage=spel]) .iSpel{display:none}
+
+@media(max-width:760px){
+  .panel{left:12px;right:12px;width:auto!important;top:auto;bottom:12px;transform:none;max-height:calc(100% - 110px);padding:20px;gap:14px;border-radius:24px}
+  #kalPanel{max-height:calc(100% - 24px)}
+  .rorelser svg{width:40px;height:40px}
+  #poang{font-size:44px}
+  #tid{top:74px}#signal{top:106px}#signal div{width:92px}
+  #poangruta,#hud{left:14px}#hud{left:0}
+}
+@media(max-width:420px){.val{grid-template-columns:1fr}}
+@media(max-height:560px) and (min-width:761px){.panel{padding:18px;gap:10px}.rorelser svg{width:34px;height:34px}h1{font-size:34px}}
+@media(prefers-reduced-motion:reduce){#fx b{animation-duration:1.4s;animation-name:tona}@keyframes tona{from{transform:translate(-50%,-30px)}to{transform:translate(-50%,-30px);opacity:0}}}
+</style>
+</head>
+<body data-lage="meny">
+
+<canvas id="scen" aria-label="Spelbanan i 3D"></canvas>
+
+<!-- Ikoner som återanvänds i menyn och i spelet -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-hoppa" viewBox="0 0 48 48"><circle cx="24" cy="8" r="4.5"/><path d="M24 15v11M24 18l-10-8M24 18l10-8M24 26l-8 5 2 7M24 26l8 5-2 7M8 46h32"/></symbol>
+  <symbol id="i-ducka" viewBox="0 0 48 48"><path d="M5 5h38M12 5v6M36 5v6"/><circle cx="31" cy="21" r="4.5"/><path d="M27 27l-9 7 11 3-5 8M26 28l9 5M8 46h32"/></symbol>
+  <symbol id="i-vanster" viewBox="0 0 48 48"><path d="M41 24H8M21 10L7 24l14 14"/></symbol>
+  <symbol id="i-hoger" viewBox="0 0 48 48"><path d="M7 24h33M27 10l14 14-14 14"/></symbol>
+  <symbol id="i-sida" viewBox="0 0 48 48"><circle cx="24" cy="10" r="4.5"/><path d="M24 17v13M24 30l-5 13M24 30l5 13M24 21l-5 6M24 21l5 6M11 15l-8 8 8 8M37 15l8 8-8 8"/></symbol>
+  <symbol id="i-bra" viewBox="0 0 48 48"><path d="M8 25l11 11 21-24"/></symbol>
+</svg>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="poangruta"><span id="poang">0</span><span id="svit"></span></div>
+  <div id="tid" role="img" aria-label="Tid kvar"><i></i></div>
+  <div id="signal" hidden><div><svg class="ikon" aria-hidden="true"><use href="#i-hoppa"/></svg></div><span></span></div>
+  <div id="knappar">
+    <claude-share></claude-share>
+    <button class="rund iSpel" id="kalibreraOm" aria-label="Kalibrera om" title="Kalibrera om (C)" hidden><svg class="ikon" viewBox="0 0 48 48"><circle cx="24" cy="24" r="13"/><path d="M24 3v10M24 35v10M3 24h10M35 24h10"/></svg></button>
+    <button class="rund" id="ljud" aria-label="Ljud på" aria-pressed="true" title="Ljud (M)"><svg class="ikon" viewBox="0 0 48 48"><path d="M7 18v12h8l11 9V9L15 18z"/><path id="ljudVag" d="M33 17c4 4 4 10 0 14M39 11c8 7 8 19 0 26"/></svg></button>
+    <button class="rund iSpel" id="pausknapp" aria-label="Pausa" title="Paus (Esc)"><svg class="ikon" viewBox="0 0 48 48"><path d="M17 11v26M31 11v26"/></svg></button>
+  </div>
+</div>
+
+<!-- Kamerarutan. Själva canvasen flyttas till kalibreringspanelen när den behövs större. -->
+<div id="pip"><canvas id="kamera" width="480" height="360" aria-label="Webbkameran med utritat skelett"></canvas><div id="lage"><span id="lageText"></span><span id="lageFps"></span></div></div>
+<video id="video" playsinline muted style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+
+<!-- Startmeny -->
+<section class="panel" id="menyPanel" data-panel="meny">
+  <h1>Snöspurten</h1>
+  <p>Hoppa, ducka och kliv i sidled framför kameran. Figuren på banan gör som du.</p>
+  <div class="rorelser">
+    <div><svg class="ikon" aria-hidden="true"><use href="#i-hoppa"/></svg>Hoppa</div>
+    <div><svg class="ikon" aria-hidden="true"><use href="#i-ducka"/></svg>Ducka</div>
+    <div><svg class="ikon" aria-hidden="true"><use href="#i-sida"/></svg>Åt sidan</div>
+  </div>
+  <div class="val">
+    <fieldset><legend>Tid i sekunder</legend><div class="seg">
+      <label><input type="radio" name="tid" id="tid60" value="60"><span>60</span></label>
+      <label><input type="radio" name="tid" id="tid90" value="90" checked><span>90</span></label>
+      <label><input type="radio" name="tid" id="tid180" value="180"><span>180</span></label></div></fieldset>
+    <fieldset><legend>Tempo</legend><div class="seg">
+      <label><input type="radio" name="tempo" id="tempoLugnt" value="lugnt"><span>Lugnt</span></label>
+      <label><input type="radio" name="tempo" id="tempoLagom" value="lagom" checked><span>Lagom</span></label>
+      <label><input type="radio" name="tempo" id="tempoSnabbt" value="snabbt"><span>Snabbt</span></label></div></fieldset>
+  </div>
+  <p class="fel" id="menyFel" role="alert" hidden></p>
+  <div class="rad">
+    <button class="stor" id="startKamera">Starta med kamera</button>
+    <button id="startTangent">Spela utan kamera</button>
+  </div>
+  <p class="liten">Kamerabilden tolkas på din egen enhet. Den sparas inte och skickas inte vidare.</p>
+</section>
+
+<!-- Laddning -->
+<section class="panel" id="laddPanel" data-panel="laddar" hidden>
+  <h2>Gör i ordning kameran</h2>
+  <p id="laddText" role="status">Väntar på att du godkänner kameran …</p>
+  <div class="stapel"><i id="laddStapel"></i></div>
+  <button id="laddAvbryt">Avbryt</button>
+</section>
+
+<!-- Kalibrering -->
+<section class="panel" id="kalPanel" data-panel="kalibrering" hidden>
+  <h2>Ställ dig framför kameran</h2>
+  <div id="kalPlats"></div>
+  <p id="kalStatus" role="status">Letar efter dig …</p>
+  <div class="rad">
+    <button class="stor" id="kalibrera">Kalibrera</button>
+    <button id="kalTillbaka">Till menyn</button>
+  </div>
+  <p class="liten">Stå ungefär två meter bort så att du syns från huvudet till knäna. Du kan också starta genom att hålla upp båda händerna över huvudet.</p>
+</section>
+
+<!-- Paus -->
+<section class="panel" id="pausPanel" data-panel="paus" hidden>
+  <h2>Paus</h2>
+  <p id="pausText">Spelet väntar på dig.</p>
+  <div class="rad">
+    <button class="stor" id="fortsatt">Fortsätt</button>
+    <button id="pausKalibrera" hidden>Kalibrera om</button>
+    <button id="pausMeny">Till menyn</button>
+  </div>
+</section>
+
+<!-- Resultat -->
+<section class="panel" id="slutPanel" data-panel="slut" hidden>
+  <h2 id="slutRubrik">Bra spurtat!</h2>
+  <div><span id="slutPoang">0</span> <span>poäng</span></div>
+  <dl class="resultat">
+    <div><dt>Undvikna hinder</dt><dd id="slutKlarade">0</dd></div>
+    <div><dt>Längsta svit</dt><dd id="slutSvit">0</dd></div>
+    <div><dt>Rekord</dt><dd id="slutRekord">0</dd></div>
+  </dl>
+  <div class="rad">
+    <button class="stor" id="igen">Spela igen</button>
+    <button id="slutMeny">Till menyn</button>
+  </div>
+  <p class="liten" id="slutTips" hidden>Håll upp båda händerna över huvudet för att spela igen.</p>
+</section>
+
+<div id="blixt"></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="stort" aria-live="assertive" hidden></div>
+
+<script type="module">
+/* =====================================================================================
+   SNÖSPURTEN – en "brain break" i 3D som styrs med kroppen framför webbkameran.
+
+   Filens delar:
+     1. CONFIG          alla värden du kan vilja justera
+     2. Hjälpfunktioner och ljud
+     3. Kamera och MediaPipe (kroppsspårning)
+     4. Rörelsetolkning (hopp, duckning, fil) relativt spelarens kroppslängd
+     5. Kalibrering
+     6. 3D-världen
+     7. Hinder
+     8. Figuren som speglar spelaren
+     9. Spelregler, poäng och feedback
+    10. Gränssnitt, tangentbord och spelloop
+   ===================================================================================== */
+
+/* ---------- 1. CONFIG ---------------------------------------------------------------- */
+const CONFIG = {
+  // Banans tre filer: x-position för Vänster, Mitten, Höger
+  laneX: [-2.4, 0, 2.4],
+
+  // speed = meter per sekund, gap = sekunder mellan hindren (jämnt tempo hela rundan)
+  tempo: {
+    lugnt:  { speed: 9,  gap: 3.0 },
+    lagom:  { speed: 12, gap: 2.3 },
+    snabbt: { speed: 15, gap: 1.8 },
+  },
+
+  // Gränsvärden för kroppen. Alla är andelar av den kalibrerade kroppslängden
+  // (axel till ankel), så att samma rörelse räknas lika för ett barn och en vuxen.
+  pose: {
+    JUMP_ON: 0.12,    // axlarna så mycket högre än baslinjen = hopp
+    JUMP_OFF: 0.07,   // under detta räknas hoppet som avslutat
+    JUMP_HIP: 0.04,   // höfterna måste också upp, så att lyfta armar inte blir hopp
+    DUCK_ON: 0.15,    // axlarna så mycket lägre än baslinjen = duckning
+    DUCK_OFF: 0.10,   // över detta räknas duckningen som avslutad
+    LANE_EDGE: 0.25,  // steg i sidled till gränsen mellan mitten och sidofilen
+    LANE_HYST: 0.04,  // dödzon runt gränsen, så att filen inte fladdrar
+    LANE_MAX: 0.20,   // gränsen ligger aldrig längre bort än så här (andel av bildbredden)
+    TORSO_TO_BODY: 2.5, // kroppslängd ≈ bål × 2,5 när fötterna inte syns
+    MIN_VISIBILITY: 0.5,
+    LOST_AFTER: 0.9,  // sekunder utan spelare i bild innan spelet väntar
+  },
+
+  calibration: { SECONDS: 3, SAMPLE_LAST: 1.0, MAX_WOBBLE: 0.035 },
+
+  // Tidsmarginal (sekunder) före och efter att hindret når figuren.
+  // Väger upp fördröjningen i kamera och kroppsspårning.
+  hit: { EARLY: 0.4, LATE: 0.12 },
+
+  jump: { HEIGHT: 1.55, TIME: 0.78 },
+  points: 10,
+  viewDistance: 105,
+
+  // MediaPipe är låst till 0.10.35. Från 1.0 skickar biblioteket användningsdata till Google.
+  mediapipe: {
+    bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs',
+    loader: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm/vision_wasm_internal.js',
+    // Lokala filer provas först när sidan ligger på en server, sedan CDN.
+    wasm: { bytes: 11153617, urls: [
+      './mediapipe/vision_wasm_internal.wasm',
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm/vision_wasm_internal.wasm'] },
+    model: { bytes: 5777746, urls: [
+      './mediapipe/pose_landmarker_lite.task',
+      'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'] },
+  },
+};
+
+/* ---------- 2. Hjälpfunktioner och ljud ---------------------------------------------- */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const damp = (k, dt) => 1 - Math.exp(-k * dt);           // mjuk utjämning som inte beror på bildfrekvens
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const median = list => { const s = [...list].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Lagring kan vara avstängd i webbläsaren, därför try/catch
+const store = {
+  get(area, key) { try { return window[area].getItem(key); } catch { return null; } },
+  set(area, key, v) { try { v === null ? window[area].removeItem(key) : window[area].setItem(key, v); } catch {} },
+};
+
+/* Allt ljud skapas med Web Audio API. Inga ljudfiler. */
+const sound = {
+  ctx: null, out: null, on: store.get('localStorage', 'snospurten.ljud') !== 'av',
+  // Webbläsaren tillåter ljud först efter ett klick eller en tangent
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.out = this.ctx.createGain();
+      this.out.gain.value = 0.5;
+      this.out.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  },
+  // En ton som startar på from Hz och glider till to Hz
+  tone(from, { to = from, len = 0.15, vol = 0.3, type = 'triangle', at = 0 } = {}) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime + at, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    osc.connect(g).connect(this.out);
+    osc.start(t); osc.stop(t + len + 0.03);
+  },
+  // Filtrerat brus, låter som snö som yr
+  noise(len, vol, freq) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime, n = Math.floor(this.ctx.sampleRate * len);
+    const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    src.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+    src.connect(f).connect(g).connect(this.out);
+    src.start(t);
+  },
+  // Poängljudet klättrar i en pentatonisk skala när sviten växer
+  score(streak) { const s = [0, 2, 4, 7, 9, 12, 14, 16, 19], f = 523 * 2 ** (s[Math.min(streak - 1, 8)] / 12);
+    this.tone(f, { len: 0.12 }); this.tone(f * 1.5, { len: 0.22, at: 0.07 }); },
+  streak() { [659, 784, 988, 1319].forEach((f, i) => this.tone(f, { at: 0.1 + i * 0.07, len: 0.2, vol: 0.22 })); },
+  crash() { this.noise(0.45, 0.9, 900); this.tone(190, { to: 55, len: 0.35, type: 'sawtooth', vol: 0.22 }); },
+  jump() { this.tone(330, { to: 620, len: 0.16, type: 'sine', vol: 0.16 }); },
+  step() { this.noise(0.09, 0.22, 2400); },
+  tick() { this.tone(660, { len: 0.12, type: 'square', vol: 0.1 }); },
+  go() { this.tone(988, { len: 0.4, type: 'square', vol: 0.12 }); },
+  end() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, { at: i * 0.13, len: 0.35, vol: 0.28 })); },
+};
+
+/* ---------- 3. Kamera och MediaPipe --------------------------------------------------- */
+const video = $('video'), pipCanvas = $('kamera'), pip = pipCanvas.getContext('2d');
+
+const tracker = {
+  landmarker: null, stream: null, wasmBytes: null, modelBytes: null,
+  lastVideoTime: -1, lastRun: 0, cost: 15, fps: 0, delegate: '',
+  landmarks: null,   // 33 punkter i bildkoordinater (0–1)
+  world: null,       // samma punkter i meter, med djup
+  seenAt: -1e9,      // när spelaren senast syntes (ms)
+};
+
+/* Hämtar en fil och rapporterar verkligt antal mottagna byte.
+   Provar adresserna i tur och ordning och kontrollerar storleken,
+   så att en liten felsida aldrig tas för en modellfil. */
+async function fetchBytes({ urls, bytes }, onBytes) {
+  let lastError;
+  for (const url of urls) {
+    if (url.startsWith('.') && !location.protocol.startsWith('http')) continue;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${res.status} för ${url}`);
+      const chunks = []; let size = 0;
+      for (const reader = res.body.getReader(); ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); size += value.length; onBytes(size);
+      }
+      if (size < bytes / 2) throw new Error(`Oväntat innehåll i ${url}`);
+      const out = new Uint8Array(size); let at = 0;
+      for (const c of chunks) { out.set(c, at); at += c.length; }
+      return out;
+    } catch (e) { lastError = e; onBytes(0); }
+  }
+  throw lastError;
+}
+
+/* Laddar MediaPipe PoseLandmarker. Grafikkortet provas först, sedan processorn. */
+async function loadTracker(onProgress) {
+  if (tracker.landmarker) return;
+  const { bundle, loader, wasm, model } = CONFIG.mediapipe, got = [0, 0], total = wasm.bytes + model.bytes;
+  const report = i => n => { got[i] = n; onProgress(clamp((got[0] + got[1]) / total, 0, 1)); };
+  const [lib, wasmBytes, modelBytes] = await Promise.all([
+    import(bundle),
+    tracker.wasmBytes ?? fetchBytes(wasm, report(0)),
+    tracker.modelBytes ?? fetchBytes(model, report(1)),
+  ]);
+  tracker.wasmBytes = wasmBytes; tracker.modelBytes = modelBytes;
+  onProgress(1);
+
+  for (const delegate of ['GPU', 'CPU']) {
+    let lm;
+    try {
+      // MediaPipes laddare läser self.Module. Där får den WASM-koden vi redan har hämtat.
+      self.Module = { wasmBinary: wasmBytes };
+      lm = await lib.PoseLandmarker.createFromOptions(
+        { wasmLoaderPath: loader, wasmBinaryPath: wasm.urls[1] },
+        { baseOptions: { modelAssetBuffer: modelBytes.slice(), delegate }, runningMode: 'VIDEO', numPoses: 1,
+          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      // Provkörning på en tom bild: vissa grafikkort säger ja först men klarar inte modellen
+      const blank = document.createElement('canvas'); blank.width = blank.height = 64; blank.getContext('2d').fillRect(0, 0, 64, 64);
+      lm.detectForVideo(blank, performance.now());
+      tracker.landmarker = lm; tracker.delegate = delegate;
+      return;
+    } catch (e) {
+      try { lm?.close(); } catch {}
+      if (delegate === 'CPU') throw e;
+      console.info('GPU-läget gick inte att använda, provar processorn.', e);
+    }
+  }
+}
+
+/* Ber om kameran och översätter webbläsarens felkoder till begriplig svenska. */
+async function openCamera() {
+  if (tracker.stream?.active) return;
+  if (!navigator.mediaDevices?.getUserMedia)
+    throw new Error('Den här webbläsaren släpper inte fram kameran här. Öppna sidan i Chrome, Edge eller Firefox på en dator.');
+  try {
+    tracker.stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' } });
+  } catch (e) {
+    const text = {
+      NotAllowedError: 'Kameran är inte tillåten. Godkänn kameran för sidan i webbläsarens adressfält och försök igen, eller spela utan kamera.',
+      NotFoundError: 'Hittar ingen kamera. Anslut en webbkamera och försök igen, eller spela utan kamera.',
+      NotReadableError: 'Kameran används av ett annat program. Stäng det och försök igen.',
+    }[e.name] ?? `Kameran gick inte att starta (${e.name}).`;
+    throw Object.assign(new Error(text), { cause: e });
+  }
+  video.srcObject = tracker.stream;
+  // Om kameran dras ur mitt i spelet
+  tracker.stream.getVideoTracks()[0].addEventListener('ended', () => {
+    closeCamera();
+    if (['spel', 'paus', 'kalibrering'].includes(ui.mode)) { goMenu(); showMenuError('Kameran kopplades ifrån. Anslut den och starta igen.'); }
+  });
+  await video.play().catch(e => { throw new Error('Kamerabilden gick inte att visa. Försök igen.', { cause: e }); });
+  pipCanvas.height = Math.round(pipCanvas.width * video.videoHeight / video.videoWidth) || 360;
+  document.body.classList.add('harKamera');
+}
+
+function closeCamera() {
+  tracker.stream?.getTracks().forEach(t => t.stop());
+  tracker.stream = null; video.srcObject = null;
+  tracker.landmarks = tracker.world = null;
+  document.body.classList.remove('harKamera');
+}
+
+/* Körs varje bildruta, men analyserar bara nya videobilder. */
+function track(now) {
+  if (!tracker.landmarker || !tracker.stream || video.readyState < 2 || video.currentTime === tracker.lastVideoTime) return;
+  if (now - tracker.lastRun < Math.max(28, tracker.cost * 1.25)) return; // låt 3D-grafiken få tid på svaga datorer
+  const since = now - tracker.lastRun;
+  tracker.lastRun = now; tracker.lastVideoTime = video.currentTime;
+
+  const t0 = performance.now();
+  const res = tracker.landmarker.detectForVideo(video, now);
+  tracker.cost = mix(tracker.cost, performance.now() - t0, 0.1);
+  if (since < 2000) tracker.fps = mix(tracker.fps || 1000 / since, 1000 / since, 0.1);
+
+  const lm = res.landmarks[0], { MIN_VISIBILITY: V } = CONFIG.pose;
+  const seen = lm && lm[11].visibility > V && lm[12].visibility > V;
+  tracker.landmarks = lm ?? null;
+  tracker.world = seen ? res.worldLandmarks[0] : null;
+  const dt = Math.min(since / 1000, 0.25);
+  if (seen) {
+    tracker.seenAt = now;
+    const m = measure(lm, video.videoWidth / video.videoHeight);
+    calibration.add(m, dt);
+    if (reader.base) onBodyMove(reader.update(m, now / 1000, dt));
+    setAvatarPose(tracker.world);
+    updateHandsUp(m.handsUp, dt);
+  } else { calibration.lost(); updateHandsUp(false, dt); }
+  drawPip(lm);
+}
+
+/* ---------- 4. Rörelsetolkning --------------------------------------------------------- */
+/* Räknar om MediaPipes punkter till de mått spelet behöver.
+   y och body är andelar av bildens höjd. x är spegelvänt, så att ett steg åt
+   vänster i rummet också är ett steg åt vänster på skärmen. */
+function measure(p, aspect) {
+  const V = CONFIG.pose.MIN_VISIBILITY, mid = (a, b, k) => (p[a][k] + p[b][k]) / 2;
+  const y = mid(11, 12, 'y'), hipY = mid(23, 24, 'y'), ankleY = mid(27, 28, 'y');
+  const hips = Math.min(p[23].visibility, p[24].visibility) > V && hipY < 1.02;
+  const feet = Math.min(p[27].visibility, p[28].visibility) > V && ankleY < 1.0;
+  return {
+    x: 1 - mid(11, 12, 'x'), y, hipY, hips, feet, aspect,
+    body: feet ? ankleY - y : (hipY - y) * CONFIG.pose.TORSO_TO_BODY,
+    handsUp: p[15].visibility > V && p[16].visibility > V && Math.max(p[15].y, p[16].y) < Math.min(p[7].y, p[8].y),
+  };
+}
+
+/* Jämför varje mätning med spelarens kalibrerade normalposition. */
+class PoseReader {
+  constructor() { this.base = null; this.reset(); }
+  reset() { this.lane = 1; this.jumping = false; this.ducking = false; this.duckFrames = 0; this.landedAt = -9; this.rise = 0; this.offset = 0; }
+  setBase(b) { this.base = { ...b }; this.reset(); }
+
+  // Avståndet från mitten till filgränsen, mätt i kroppslängder
+  get edge() {
+    const { LANE_EDGE, LANE_MAX } = CONFIG.pose;
+    return Math.min(LANE_EDGE, LANE_MAX * this.base.aspect / this.base.body);
+  }
+
+  update(m, t, dt) {
+    const c = CONFIG.pose, b = this.base, was = { lane: this.lane, jumping: this.jumping };
+    this.rise = (b.y - m.y) / b.body;                        // + = högre än normalt, − = lägre
+    const hipRise = m.hips && b.hips ? (b.hipY - m.hipY) / b.body : this.rise;
+    this.offset = (m.x - b.x) * m.aspect / b.body;           // + = åt höger
+
+    // HOPP: axlarna mer än 12 % över baslinjen, och höfterna följer med upp
+    if (!this.jumping && this.rise > c.JUMP_ON && hipRise > c.JUMP_HIP) this.jumping = true;
+    else if (this.jumping && this.rise < c.JUMP_OFF) { this.jumping = false; this.landedAt = t; }
+
+    // DUCKNING: axlarna mer än 15 % under baslinjen i två bilder i rad.
+    // Svikten precis efter ett hopp räknas inte.
+    if (this.rise < -c.DUCK_ON && t - this.landedAt > 0.25) this.duckFrames++;
+    else if (this.rise > -c.DUCK_OFF) { this.duckFrames = 0; this.ducking = false; }
+    if (this.duckFrames >= 2) this.ducking = true;
+
+    // FIL: gränserna har en dödzon så att filen inte fladdrar fram och tillbaka
+    const e = this.edge, h = c.LANE_HYST, o = this.offset;
+    if (o < -(e + h)) this.lane = 0;
+    else if (o > e + h) this.lane = 2;
+    else if (Math.abs(o) < e - h) this.lane = 1;
+
+    // Följ långsamt med om spelaren glider framåt eller bakåt medan hen står normalt
+    if (!this.jumping && !this.ducking && Math.abs(this.rise) < 0.05) {
+      b.y += (m.y - b.y) * dt / 4;
+      if (m.hips) b.hipY += (m.hipY - b.hipY) * dt / 4;
+      if (m.feet === b.feet && Math.abs(m.body / b.body - 1) < 0.2) b.body += (m.body - b.body) * dt / 8;
+    }
+    return { jumped: this.jumping && !was.jumping, laneChanged: this.lane !== was.lane, lane: this.lane, ducking: this.ducking };
+  }
+}
+const reader = new PoseReader();
+
+/* Ritar kamerabilden spegelvänd med skelett, filgränser och linjer för hopp och duckning. */
+const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[15,19],[16,20]];
+function drawPip(lm) {
+  const w = pipCanvas.width, h = pipCanvas.height, c = pip;
+  c.save(); c.scale(-1, 1); c.drawImage(video, -w, 0, w, h); c.restore();
+
+  if (reader.base) {
+    const b = reader.base, dx = reader.edge * b.body / b.aspect * w, x = b.x * w;
+    const lanes = [[0, x - dx], [x - dx, x + dx], [x + dx, w]][reader.lane];
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(lanes[0], 0, lanes[1] - lanes[0], h);
+    const line = (x1, y1, x2, y2, color, dash) => { c.strokeStyle = color; c.setLineDash(dash); c.lineWidth = 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+    line(x - dx, 0, x - dx, h, '#fff', []); line(x + dx, 0, x + dx, h, '#fff', []);
+    const up = (b.y - CONFIG.pose.JUMP_ON * b.body) * h, down = (b.y + CONFIG.pose.DUCK_ON * b.body) * h;
+    line(0, up, w, up, reader.jumping ? '#fff' : '#ff8791', [12, 8]); line(0, down, w, down, reader.ducking ? '#fff' : '#8fd0ff', [12, 8]);
+    c.setLineDash([]); c.font = '800 27px Nunito, sans-serif'; c.lineWidth = 6; c.strokeStyle = '#12304f';
+    for (const [text, y] of [['Hoppa', up - 7], ['Ducka', down + 27]]) { c.strokeText(text, 8, y); c.fillStyle = '#fff'; c.fillText(text, 8, y); }
+  }
+  if (lm) {
+    const V = 0.4, X = p => (1 - p.x) * w, Y = p => p.y * h;
+    c.lineCap = 'round'; c.lineWidth = 6; c.strokeStyle = '#fff';
+    c.beginPath();
+    for (const [a, b] of BONES) if (lm[a].visibility > V && lm[b].visibility > V) { c.moveTo(X(lm[a]), Y(lm[a])); c.lineTo(X(lm[b]), Y(lm[b])); }
+    c.stroke();
+    c.fillStyle = '#d62839';
+    for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) if (lm[i].visibility > V) { c.beginPath(); c.arc(X(lm[i]), Y(lm[i]), 6, 0, 7); c.fill(); }
+  }
+  const pose = !lm ? 'Ser ingen' : reader.jumping ? 'Hoppar' : reader.ducking ? 'Duckar' : 'Står';
+  $('lageText').textContent = lm && reader.base ? `${['Vänster', 'Mitten', 'Höger'][reader.lane]}, ${pose.toLowerCase()}` : pose;
+  $('lageFps').textContent = `${Math.round(tracker.fps)} b/s`;
+}
+
+/* ---------- 5. Kalibrering --------------------------------------------------------------- */
+/* Räknar ned 3 sekunder medan spelaren står still. Medianen av sista sekunden
+   blir normalpositionen: axlarnas höjd, mittpunkt och kroppslängd. */
+const calibration = {
+  running: false, left: 0, samples: [], ready: false, onDone: null,
+  start(onDone) { this.running = true; this.onDone = onDone; this.restart(); $('kalibrera').disabled = true; },
+  stop() { this.running = false; $('kalibrera').disabled = false; bigText(''); },
+  restart() { this.left = CONFIG.calibration.SECONDS; this.samples = []; this.shown = 0; },
+  say(text) { if ($('kalStatus').textContent !== text) $('kalStatus').textContent = text; },
+
+  // Anropas för varje analyserad videobild där spelaren syns
+  add(m, dt) {
+    if (ui.mode !== 'kalibrering') return;
+    const problem = !m.hips ? 'Backa lite, så att höfter och knän också syns.'
+      : m.y < 0.08 ? 'Backa lite, ditt huvud är utanför bilden.'
+      : m.body < 0.22 ? 'Kom lite närmare kameran.'
+      : m.x < 0.3 || m.x > 0.7 ? 'Ställ dig mitt i bilden.' : '';
+    this.ready = !problem;
+    if (problem) { this.say(problem); if (this.running) { this.restart(); bigText(''); } return; }
+    if (!this.running) { this.say('Vi ser dig! Tryck på Kalibrera och stå rakt och stilla.'); return; }
+
+    this.say('Stå rakt och stilla …');
+    const number = Math.ceil(this.left);
+    if (number !== this.shown && number > 0) { this.shown = number; bigText(String(number)); sound.tick(); }
+    if (this.left <= CONFIG.calibration.SAMPLE_LAST) this.samples.push(m);
+    this.left -= dt;
+    if (this.left > 0 || this.samples.length < 5) return;
+
+    const of = k => median(this.samples.map(s => s[k]));
+    const base = { x: of('x'), y: of('y'), hipY: of('hipY'), body: of('body'), hips: true, feet: m.feet, aspect: m.aspect };
+    const wobble = Math.max(...this.samples.map(s => Math.abs(s.y - base.y))) / base.body;
+    if (wobble > CONFIG.calibration.MAX_WOBBLE) { this.restart(); this.say('Du rörde dig lite. Vi räknar ned igen.'); return; }
+    reader.setBase(base);
+    this.stop(); sound.go(); this.onDone?.();
+  },
+  lost() {
+    if (ui.mode !== 'kalibrering') return;
+    this.ready = false; this.say('Letar efter dig … Ställ dig så att hela överkroppen syns.');
+    if (this.running) { this.restart(); bigText(''); }
+  },
+};
+
+/* Båda händerna över huvudet i en sekund "trycker" på den röda knappen,
+   så att man slipper gå fram till datorn. */
+let handsHeld = 0, handsBlocked = false;
+function updateHandsUp(up, dt) {
+  const btn = { kalibrering: $('kalibrera'), slut: $('igen'), paus: $('fortsatt') }[ui.mode];
+  if (!up) handsBlocked = false;
+  handsHeld = btn && up && !btn.disabled && !handsBlocked && performance.now() - ui.since > 1200 ? handsHeld + dt : 0;
+  btn?.style.setProperty('--hold', clamp(handsHeld, 0, 1).toFixed(2));
+  if (handsHeld >= 1) { handsHeld = 0; handsBlocked = true; btn.style.setProperty('--hold', 0); btn.click(); }
+}
+
+/* ---------- 6. 3D-världen ------------------------------------------------------------------ */
+let THREE, renderer;
+try {
+  THREE = await import('three');
+  renderer = new THREE.WebGLRenderer({ canvas: $('scen'), antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  showMenuError(THREE ? 'Webbläsaren kan inte visa 3D (WebGL är avstängt). Slå på maskinvaruacceleration eller prova en annan webbläsare.'
+                      : '3D-motorn gick inte att ladda. Kontrollera internetanslutningen och ladda om sidan.');
+  $('startKamera').disabled = $('startTangent').disabled = true;
+  throw e;
+}
+const { Vector3, Quaternion, Matrix4, Color, Mesh, Group } = THREE;
+const V3 = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const HORIZON = '#fbd3b6', ZENITH = '#1d4f80';
+const scene = new THREE.Scene();
+scene.background = new Color(ZENITH);
+scene.fog = new THREE.Fog(HORIZON, 34, 122);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 320);
+
+scene.add(new THREE.HemisphereLight('#cfe6ff', '#e9c6b4', 1.9));
+const sun = new THREE.DirectionalLight('#ffd7ab', 2.6);
+sun.position.set(-9, 13, 5); sun.target.position.set(0, 0, -7);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 15, bottom: -15, near: 1, far: 45 });
+scene.add(sun, sun.target);
+
+/* Slår ihop flera enkla former till EN geometri med färg per hörn.
+   Då ritas till exempel en hel gran med ett enda anrop.
+   Varje del: [geometri, färg, position, rotation, skala, glöd] */
+function build(parts) {
+  const pos = [], nor = [], col = [], m = new Matrix4(), q = new Quaternion(), e = new THREE.Euler(), k = new Color();
+  for (const [geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], glow = 1] of parts) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.applyMatrix4(m.compose(V3(...p), q.setFromEuler(e.set(...r)), V3(...s)));
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+    k.set(color).multiplyScalar(glow);
+    for (let i = 0; i < g.attributes.position.count; i++) col.push(k.r, k.g, k.b);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return out;
+}
+const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(1, 20, 14), blob = new THREE.IcosahedronGeometry(1, 1);
+const cyl = new THREE.CylinderGeometry(1, 1, 1, 14), cone = new THREE.ConeGeometry(1, 1, 9);
+const canvasTexture = (w, h, draw) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
+
+/* Himmel, stjärnor och fjäll, målade på insidan av en stor cylinder */
+{
+  const sky = canvasTexture(2048, 512, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    [[0, ZENITH], [0.38, '#4b88b8'], [0.68, '#a9cbdc'], [0.86, '#f6cdb0'], [1, HORIZON]].forEach(s => g.addColorStop(...s));
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 190; i++) { c.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.6})`; c.beginPath(); c.arc(Math.random() * w, Math.random() ** 1.6 * h * 0.42, 0.5 + Math.random() * 1.1, 0, 7); c.fill(); }
+    // Fjällkedjor: summor av sinusvågor med hela perioder, så att skarven inte syns
+    const ridge = (base, amp, seed, snow, shade) => {
+      const y = x => { const a = x / w * Math.PI * 2; return h * base - amp * h * (0.5 + 0.28 * Math.sin(5 * a + seed) + 0.2 * Math.abs(Math.sin(11 * a + seed * 2)) + 0.13 * Math.abs(Math.sin(23 * a + seed * 3)) + 0.05 * Math.sin(61 * a)); };
+      const f = c.createLinearGradient(0, h * (base - amp), 0, h); f.addColorStop(0, snow); f.addColorStop(0.55, shade); f.addColorStop(1, HORIZON);
+      c.fillStyle = f; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 4) c.lineTo(x, y(x)); c.lineTo(w, h); c.fill();
+    };
+    ridge(0.98, 0.42, 1.3, '#e9f1f7', '#b9cfdf'); ridge(1.0, 0.24, 4.1, '#ffffff', '#c9d6e0');
+  });
+  sky.wrapS = THREE.RepeatWrapping;
+  const dome = new Mesh(new THREE.CylinderGeometry(140, 140, 96, 48, 1, true), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, fog: false }));
+  dome.position.y = 47; scene.add(dome);
+}
+
+/* Marken: ett stort snöfält och en plogad bana med tre filer */
+const snowField = new Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: '#eaf3fb', roughness: 1 }));
+snowField.rotation.x = -Math.PI / 2; snowField.position.y = -0.03; scene.add(snowField);
+
+const trackTexture = canvasTexture(512, 512, (c, w, h) => {
+  c.fillStyle = '#cfe3f2'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(140,180,210,.28)'; c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 3 + Math.random() * 12); }
+  // Skidspår mitt i varje fil och tydliga streck mellan filerna
+  const unit = w / 7.6, X = x => (x + 3.8) * unit;
+  c.fillStyle = 'rgba(126,170,204,.55)';
+  for (const l of CONFIG.laneX) for (const d of [-0.3, 0.3]) c.fillRect(X(l + d) - 4, 0, 8, h);
+  c.fillStyle = '#3f7fae';
+  for (const x of [-1.2, 1.2]) for (const y of [0, h / 2]) c.fillRect(X(x) - 5, y, 10, h * 0.3);
+});
+trackTexture.wrapS = trackTexture.wrapT = THREE.RepeatWrapping;
+trackTexture.repeat.set(1, 200 / 7.6);
+const road = new Mesh(new THREE.PlaneGeometry(7.6, 200), new THREE.MeshStandardMaterial({ map: trackTexture, roughness: 0.95 }));
+road.rotation.x = -Math.PI / 2; road.position.z = -40; road.receiveShadow = true; scene.add(road);
+
+/* Omgivningen byggs i fem lika långa sektioner som flyttas fram när de har passerat */
+const CHUNK = 40, chunks = [];
+{
+  const pine = build([
+    [cyl, '#6b4a35', [0, 0.4, 0], [0, 0, 0], [0.17, 0.9, 0.17]],
+    ...[[1.45, 1.7, 1.45], [1.15, 1.5, 2.45], [0.8, 1.35, 3.4]].flatMap(([r, h, y], i) => [
+      [cone, ['#1f5a4c', '#246655', '#2a7260'][i], [0, y, 0], [0, i, 0], [r, h, r]],
+      [cone, '#f4f9fd', [0, y + h * 0.2, 0], [0, i + 0.4, 0], [r * 0.66, h * 0.66, r * 0.66]]]),
+  ]);
+  const drift = build([[blob, '#f5faff', [0, 0, 0], [0, 0, 0], [1, 0.55, 1.5]]]);
+  const stick = build([[cyl, '#e4572e', [0, 0.75, 0], [0, 0, 0], [0.055, 1.5, 0.055]], [cyl, '#ffffff', [0, 1.3, 0], [0, 0, 0], [0.06, 0.16, 0.06]]]);
+  const windowPart = (x, y, z, ry = 0) => [[box, '#ffffff', [x, y, z], [0, ry, 0], [0.98, 0.98, 0.1]], [box, '#ffc861', [x, y, z], [0, ry, 0], [0.76, 0.76, 0.16], 2.1],
+    [box, '#ffffff', [x, y, z], [0, ry, 0], [0.07, 0.76, 0.2]], [box, '#ffffff', [x, y, z], [0, ry, 0], [0.76, 0.07, 0.2]]];
+  const cottage = build([
+    [box, '#a5332b', [0, 1.4, 0], [0, 0, 0], [4.6, 2.8, 3.8]],
+    [new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2), '#a5332b', [0, 3.29, 0], [0, 0, Math.PI / 2], [0.98, 4.58, 2.19]], // gavlar
+    [box, '#f7fbff', [0, 3.56, 1.2], [0.66, 0, 0], [5.3, 0.34, 3.2]], [box, '#f7fbff', [0, 3.56, -1.2], [-0.66, 0, 0], [5.3, 0.34, 3.2]],
+    ...[-1, 1].flatMap(a => [-1, 1].map(b => [box, '#ffffff', [2.3 * a, 1.4, 1.9 * b], [0, 0, 0], [0.24, 2.8, 0.24]])),
+    [box, '#8a5a44', [1.2, 4.6, -0.5], [0, 0, 0], [0.6, 1.3, 0.6]], [box, '#f7fbff', [1.2, 5.3, -0.5], [0, 0, 0], [0.75, 0.2, 0.75]],
+    ...windowPart(-1.3, 1.6, 1.92), ...windowPart(1.3, 1.6, 1.92), [box, '#ffffff', [0, 1, 1.92], [0, 0, 0], [0.95, 2, 0.1]], [box, '#2f6d8f', [0, 0.95, 1.95], [0, 0, 0], [0.75, 1.85, 0.12]],
+    ...windowPart(2.32, 1.6, 0, Math.PI / 2), ...windowPart(-2.32, 1.6, 0, Math.PI / 2),
+  ]);
+  const place = new THREE.Object3D();
+  const scatter = (geo, n, fn) => { const im = new THREE.InstancedMesh(geo, matte, n); for (let i = 0; i < n; i++) { fn(place, i); place.updateMatrix(); im.setMatrixAt(i, place.matrix); } im.frustumCulled = false; return im; };
+  for (let i = 0; i < 5; i++) {
+    const g = new Group(), R = Math.random, side = n => (n % 2 ? 1 : -1);
+    g.add(scatter(pine, 26, (o, n) => { const s = 0.9 + R() * 0.9; o.position.set(side(n) * (8.5 + R() ** 1.4 * 34), 0, (n / 26) * CHUNK + R() * 2); o.rotation.y = R() * 6; o.scale.set(s, s * (0.9 + R() * 0.35), s); }));
+    g.add(scatter(drift, 30, (o, n) => { const s = 0.7 + R() * 0.9; o.position.set(side(n) * (4.9 + R() * 1.1), -0.08, (n / 30) * CHUNK); o.rotation.y = R() * 0.6; o.scale.set(s, s * 0.8, s * 1.2); }));
+    g.add(scatter(stick, 8, (o, n) => { o.position.set(side(n) * 4.15, 0, Math.floor(n / 2) * 10 + 2); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }));
+    const house = new Mesh(cottage, matte), left = i % 2 ? 1 : -1;
+    house.position.set(left * (12.5 + R() * 3), -0.05, 20); house.rotation.y = -left * (0.9 + R() * 0.3); g.add(house);
+    g.position.z = 20 - i * CHUNK; scene.add(g); chunks.push(g);
+  }
+}
+
+/* Mjuk rund prick som används för snöflingor och snörök */
+const dot = canvasTexture(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(0.5, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+const makePoints = (n, size) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).fill(-99), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: dot, transparent: true, depthWrite: false, vertexColors: true })); p.frustumCulled = false; scene.add(p); return p;
+};
+const flakes = makePoints(420, 0.13);
+{ const a = flakes.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i] = (Math.random() - 0.5) * 34; a[i + 1] = Math.random() * 13; a[i + 2] = -34 + Math.random() * 44; } }
+const bursts = makePoints(180, 0.3), burstVel = Array.from({ length: 180 }, () => V3()); let burstAt = 0;
+function burst(x, y, z, n, colors, power) {
+  const p = bursts.geometry.attributes.position, c = bursts.geometry.attributes.color, k = new Color();
+  for (let i = 0; i < n; i++, burstAt = (burstAt + 1) % 180) {
+    p.setXYZ(burstAt, x + (Math.random() - 0.5) * 1.2, y + Math.random() * 0.8, z); k.set(pick(colors)); c.setXYZ(burstAt, k.r, k.g, k.b);
+    burstVel[burstAt].set((Math.random() - 0.5) * power, (0.4 + Math.random()) * power * 0.7, (Math.random() - 0.3) * power * 0.7);
+  }
+  c.needsUpdate = true;
+}
+
+/* Flyttar allt utom figuren mot kameran */
+function moveWorld(dist, dt) {
+  trackTexture.offset.y = (trackTexture.offset.y + dist / 7.6) % 1;
+  for (const g of chunks) { g.position.z += dist; if (g.position.z > 60) g.position.z -= CHUNK * chunks.length; }
+  const f = flakes.geometry.attributes.position, a = f.array;
+  for (let i = 0; i < a.length; i += 3) {
+    a[i + 1] -= dt * (1 + (i % 7) * 0.12); a[i] += Math.sin(a[i + 1] * 1.4 + i) * dt * 0.35; a[i + 2] += dist * 0.45;
+    if (a[i + 1] < 0) a[i + 1] = 13; if (a[i + 2] > 10) a[i + 2] -= 44;
+  }
+  f.needsUpdate = true;
+  const p = bursts.geometry.attributes.position;
+  for (let i = 0; i < 180; i++) { const v = burstVel[i]; if (p.getY(i) < -5) continue; v.y -= 12 * dt; p.setXYZ(i, p.getX(i) + v.x * dt, p.getY(i) + v.y * dt, p.getZ(i) + v.z * dt); if (p.getY(i) < -0.2) p.setY(i, -99); }
+  p.needsUpdate = true;
+}
+
+/* ---------- 7. Hinder ------------------------------------------------------------------------ */
+/* type:  low = hoppa, high = ducka, block = kliv åt sidan
+   Låga och höga hinder täcker alla tre filerna, så att de inte går att smita förbi. */
+const giftColors = [['#d62839', '#ffffff'], ['#2f7fb5', '#ffd166'], ['#ffffff', '#d62839'], ['#f2a541', '#d62839'], ['#5fb0c9', '#ffffff']];
+const giftParts = (x, y, z, s, [paper, ribbon], ry = 0) => [
+  [box, paper, [x, y, z], [0, ry, 0], [s, s, s]], [box, ribbon, [x, y, z], [0, ry, 0], [s * 1.02, s * 1.02, s * 0.2]], [box, ribbon, [x, y, z], [0, ry, 0], [s * 0.2, s * 1.02, s * 1.02]],
+  [ball, ribbon, [x - s * 0.17, y + s * 0.56, z], [0, 0, 0.5], [s * 0.2, s * 0.11, s * 0.1]], [ball, ribbon, [x + s * 0.17, y + s * 0.56, z], [0, 0, -0.5], [s * 0.2, s * 0.11, s * 0.1]]];
+const posts = [-1, 1].flatMap(a => [[cyl, '#7a5238', [a * 4.05, 1.7, 0], [0, 0, 0], [0.16, 3.5, 0.16]], [ball, '#ffffff', [a * 4.05, 3.48, 0], [0, 0, 0], [0.26, 0.17, 0.26]], [blob, '#f5faff', [a * 4.05, 0, 0], [0, 0, 0], [0.6, 0.35, 0.6]]]);
+const signTexture = canvasTexture(1024, 160, (c, w, h) => {
+  c.fillStyle = '#d62839'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 10; c.strokeRect(14, 14, w - 28, h - 28);
+  c.fillStyle = '#fff'; c.font = '400 104px "Lilita One", "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DUCKA!', w / 2, h / 2 + 6);
+  for (const s of [-1, 1]) for (const d of [250, 340, 430]) { c.beginPath(); c.moveTo(w / 2 + s * d - 26, 58); c.lineTo(w / 2 + s * d, 100); c.lineTo(w / 2 + s * d + 26, 58); c.lineWidth = 14; c.stroke(); }
+});
+const kinds = {
+  log: { type: 'low', geo: build([
+    [cyl, '#8a5a3c', [0, 0.38, 0], [0, 0, Math.PI / 2], [0.38, 7.3, 0.38]], ...[-1, 1].flatMap(s => [[cyl, '#e3bd8f', [s * 3.66, 0.38, 0], [0, 0, Math.PI / 2], [0.33, 0.04, 0.33]], [cyl, '#b98a5e', [s * 3.69, 0.38, 0], [0, 0, Math.PI / 2], [0.17, 0.04, 0.17]]]),
+    [ball, '#ffffff', [-1.9, 0.7, 0], [0, 0, 0], [1.6, 0.16, 0.3]], [ball, '#ffffff', [1.3, 0.71, 0], [0, 0, 0], [2, 0.18, 0.31]], [cyl, '#7b4f34', [0.1, 0.7, 0.28], [0.8, 0, 0.3], [0.1, 0.55, 0.1]]]) },
+  snowballs: { type: 'low', roll: true, geo: build([[ball, '#ffffff'], ...[[0.6, 0.7, 0.3], [-0.5, 0.2, 0.8], [0.1, -0.8, 0.5], [-0.7, -0.4, -0.5], [0.5, 0.1, -0.85], [-0.1, 0.8, -0.55], [0.85, -0.45, 0.1]].map(p => [ball, '#a9cbe4', p.map(v => v * 0.9), [0, 0, 0], [0.24, 0.24, 0.24]])]) },
+  sign: { type: 'high', geo: build([...posts, [cyl, '#7a5238', [0, 3.25, 0], [0, 0, Math.PI / 2], [0.12, 8.3, 0.12]], [ball, '#ffffff', [0, 3.4, 0], [0, 0, 0], [3.6, 0.13, 0.2]], [box, '#7f1520', [0, 1.98, 0], [0, 0, 0], [7, 1.1, 0.16]],
+    ...[-2.9, 2.9].map(x => [cyl, '#f1e3c8', [x, 2.9, 0], [0, 0, 0], [0.035, 0.8, 0.035]]), [ball, '#ffffff', [0, 2.55, 0], [0, 0, 0], [3.5, 0.1, 0.16]]]) },
+  gifts: { type: 'high', geo: build([...posts, [cyl, '#f1e3c8', [0, 3.2, 0], [0, 0, Math.PI / 2], [0.045, 8.1, 0.045]],
+    ...[-3, -1.8, -0.6, 0.6, 1.8, 3].flatMap((x, i) => { const y = 1.93 + (i % 2) * 0.12; return [[cyl, '#f1e3c8', [x, (y + 3.2) / 2, 0], [0, 0, 0], [0.03, 3.2 - y, 0.03]], ...giftParts(x, y, 0, 0.94, giftColors[i % 5], i * 0.35)]; })]) },
+  snowman: { type: 'block', geo: build([[ball, '#ffffff', [0, 0.62, 0], [0, 0, 0], [0.86, 0.74, 0.86]], [ball, '#ffffff', [0, 1.55, 0], [0, 0, 0], [0.62, 0.56, 0.62]], [ball, '#ffffff', [0, 2.28, 0], [0, 0, 0], [0.45, 0.43, 0.45]],
+    [cyl, '#d62839', [0, 1.98, 0], [0, 0, 0], [0.42, 0.17, 0.42]], [box, '#d62839', [0.22, 1.66, 0.5], [0.1, 0, 0.1], [0.18, 0.62, 0.1]], [cone, '#f2832b', [0, 2.27, 0.62], [Math.PI / 2, 0, 0], [0.09, 0.5, 0.09]],
+    ...[-0.16, 0.16].map(x => [ball, '#12304f', [x, 2.4, 0.38], [0, 0, 0], [0.06, 0.06, 0.06]]), ...[1.4, 1.65].map(y => [ball, '#12304f', [0, y, 0.6], [0, 0, 0], [0.06, 0.06, 0.06]]),
+    [cyl, '#12304f', [0, 2.65, 0], [0, 0, 0], [0.56, 0.06, 0.56]], [cyl, '#12304f', [0, 2.92, 0], [0, 0, 0], [0.36, 0.52, 0.36]], ...[-1, 1].map(s => [cyl, '#7a5238', [s * 0.86, 1.75, 0], [0, 0, s * -0.95], [0.04, 0.85, 0.04]])]) },
+  giftTower: { type: 'block', geo: build([...giftParts(0, 0.78, 0, 1.56, giftColors[1], 0.12), ...giftParts(0.06, 2.12, 0, 1.12, giftColors[0], -0.25), ...giftParts(-0.04, 3.04, 0, 0.72, giftColors[2], 0.3)]) },
+  iceWall: { type: 'block', geo: build([[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]].map(([i, j]) => [box, ['#8cc7e6', '#a7d6ee', '#76b7da'][(i + j * 2) % 3], [-0.5 + i + (j % 2 ? 0.08 : -0.05), 0.42 + j * 0.84, 0], [0, (i - 0.5) * 0.06, 0], [0.96, 0.8, 0.95]])
+    .concat([[ball, '#ffffff', [0, 2.56, 0], [0, 0, 0], [1.05, 0.2, 0.55]]])) },
+};
+const byType = t => Object.keys(kinds).filter(k => kinds[k].type === t);
+
+/* Ett förråd per hindersort, så att modeller återanvänds i stället för att skapas nya */
+const pool = {};
+function takeObstacle(kind) {
+  const free = (pool[kind] ??= []).pop();
+  if (free) { free.visible = true; return free; }
+  const g = new Group(), k = kinds[kind];
+  const add = (x, s = 1, y = 0) => { const m = new Mesh(k.geo, matte); m.position.set(x, y, 0); m.scale.setScalar(s); m.castShadow = true; g.add(m); };
+  if (kind === 'snowballs') CONFIG.laneX.forEach(x => add(x, 0.6, 0.58)); else add(0);
+  if (kind === 'sign') { const f = new Mesh(new THREE.PlaneGeometry(6.9, 1.02), new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.8 })); f.position.set(0, 1.98, 0.09); const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -0.09; g.add(f, b); }
+  g.userData.kind = kind; scene.add(g); return g;
+}
+const giveBack = o => { o.visible = false; pool[o.userData.kind].push(o); };
+
+/* ---------- 8. Figuren som speglar spelaren ----------------------------------------------------- */
+/* Varje kroppsdel beskrivs av en riktning (enhetsvektor). Riktningarna kommer från
+   spelarens riktiga leder, men längderna är figurens egna. Därför ser rörelsen
+   likadan ut för korta och långa spelare. */
+const LIMBS = { // namn: [från-punkt, till-punkt] i MediaPipes numrering (L = spelarens vänstra)
+  uarmL: [11, 13], farmL: [13, 15], uarmR: [12, 14], farmR: [14, 16],
+  thighL: [23, 25], shinL: [25, 27], thighR: [24, 26], shinR: [26, 28] };
+const LEN = { uarm: 0.33, farm: 0.31, thigh: 0.36, shin: 0.37, torso: 0.56, shoulder: 0.29, hip: 0.13 };
+const avatar = new Group(), parts = {}, pose = { limbs: {}, torso: null, shoulders: null, head: null, at: -1e9 };
+{
+  const skin = '#f0b48c', jacket = '#d62839', dark = '#a81c2b', pants = '#1f4e79', white = '#ffffff', boot = '#4a3328';
+  const make = (name, list) => { const m = new Mesh(build(list), matte); m.castShadow = true; avatar.add(m); return parts[name] = m; };
+  const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
+  // Lemmar byggs hängande nedåt från origo, så att de kan vridas runt leden
+  for (const s of ['L', 'R']) {
+    make('uarm' + s, [[cap(0.105, LEN.uarm), jacket, [0, -LEN.uarm / 2, 0]]]);
+    make('farm' + s, [[cap(0.095, LEN.farm - 0.05), jacket, [0, -LEN.farm / 2 + 0.03, 0]], [cyl, white, [0, -LEN.farm + 0.03, 0], [0, 0, 0], [0.115, 0.08, 0.115]], [ball, '#ffffff', [0, -LEN.farm - 0.09, 0], [0, 0, 0], [0.12, 0.14, 0.12]], [ball, '#ffffff', [s === 'L' ? 0.1 : -0.1, -LEN.farm - 0.04, 0], [0, 0, 0], [0.05, 0.08, 0.05]]]);
+    make('thigh' + s, [[cap(0.13, LEN.thigh - 0.06), pants, [0, -LEN.thigh / 2, 0]]]);
+    make('shin' + s, [[cap(0.11, LEN.shin - 0.1), pants, [0, -LEN.shin / 2 + 0.03, 0]], [cyl, boot, [0, -LEN.shin + 0.03, 0], [0, 0, 0], [0.135, 0.22, 0.135]], [ball, boot, [0, -LEN.shin - 0.05, -0.08], [0, 0, 0], [0.135, 0.1, 0.23]], [cyl, white, [0, -LEN.shin + 0.14, 0], [0, 0, 0], [0.15, 0.06, 0.15]]]);
+  }
+  // Bål med ryggsäck (figuren ses mest bakifrån). Framåt är −z.
+  make('torso', [[cap(0.25, 0.3), jacket, [0, 0.3, 0], [0, 0, 0], [1.08, 1, 0.86]], [cyl, dark, [0, 0.05, 0], [0, 0, 0], [0.275, 0.1, 0.225]], [box, '#ffffff', [0, 0.3, -0.215], [0, 0, 0], [0.035, 0.44, 0.02]],
+    [cap(0.15, 0.16), '#2f7fb5', [0, 0.32, 0.24], [0, 0, 0], [1.15, 1.05, 0.8]], [box, '#ffffff', [0, 0.27, 0.36], [0, 0, 0], [0.22, 0.15, 0.03]], [cyl, '#ffffff', [0, 0.6, 0], [0, 0, 0], [0.2, 0.13, 0.2]]]);
+  make('head', [[ball, skin, [0, 0.2, 0], [0, 0, 0], [0.27, 0.27, 0.26]], [ball, '#5b3a26', [0, 0.2, 0.035], [0, 0, 0], [0.275, 0.25, 0.25]],
+    [new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2), '#2f7fb5', [0, 0.25, 0.01], [0.12, 0, 0], [0.3, 0.32, 0.3]], [new THREE.TorusGeometry(0.285, 0.055, 8, 22), white, [0, 0.27, 0.01], [Math.PI / 2 + 0.12, 0, 0]], [blob, white, [0, 0.62, 0.05], [0, 0, 0], [0.12, 0.12, 0.12]],
+    ...[-1, 1].flatMap(s => [[ball, '#12304f', [s * 0.1, 0.2, -0.245], [0, 0, 0], [0.034, 0.045, 0.02]], [ball, '#ee8f7a', [s * 0.16, 0.12, -0.215], [0, 0, 0], [0.045, 0.03, 0.02]], [ball, skin, [s * 0.265, 0.17, 0], [0, 0, 0], [0.04, 0.06, 0.04]]]),
+    [ball, '#e39a72', [0, 0.14, -0.265], [0, 0, 0], [0.035, 0.03, 0.03]], [new THREE.TorusGeometry(0.075, 0.014, 6, 12, Math.PI), '#7a1220', [0, 0.1, -0.245], [0, 0, Math.PI]]]);
+  make('scarf', [[box, white, [0, -0.16, 0], [0, 0, 0], [0.13, 0.34, 0.035]], [box, '#d62839', [0, -0.12, 0], [0, 0, 0], [0.132, 0.05, 0.037]], [box, '#d62839', [0, -0.24, 0], [0, 0, 0], [0.132, 0.05, 0.037]]]);
+  scene.add(avatar);
+}
+
+/* Omvandlar MediaPipes världspunkter (meter, y nedåt, z bort från kameran) till riktningar i spelet.
+   Spelaren tittar mot kameran och figuren springer inåt i bilden. x och y byter tecken, vilket
+   gör att spelarens vänsterarm blir armen till vänster på skärmen, som i en spegel. */
+function setAvatarPose(w) {
+  if (!w) return;
+  const V = CONFIG.pose.MIN_VISIBILITY, dir = (a, b, zk = 0.7) => V3(a.x - b.x, a.y - b.y, (b.z - a.z) * zk).normalize();
+  const mid = (a, b) => ({ x: (w[a].x + w[b].x) / 2, y: (w[a].y + w[b].y) / 2, z: (w[a].z + w[b].z) / 2 });
+  for (const [name, [a, b]] of Object.entries(LIMBS)) pose.limbs[name] = Math.min(w[a].visibility, w[b].visibility) > V ? dir(w[a], w[b]) : null;
+  pose.torso = w[23].visibility > V && w[24].visibility > V ? dir(mid(23, 24), mid(11, 12), 0.5) : null;
+  pose.shoulders = dir(w[11], w[12], 0.5);                                   // vänster → höger axel
+  pose.head = w[7].visibility > V && w[8].visibility > V ? dir(w[7], w[8], 0.6) : null; // vänster → höger öra
+  pose.at = performance.now();
+}
+
+const body = { dirs: {}, torso: V3(0, 1, 0), shoulders: V3(1, 0, 0), head: V3(1, 0, 0), phase: 0, weights: {}, spin: 0 };
+for (const n in LIMBS) { body.dirs[n] = V3(0, -1, 0); body.weights[n] = 0; }
+const DOWN = V3(0, -1, 0), UP = V3(0, 1, 0), tmp = V3(), tmp2 = V3(), basis = new Matrix4();
+// Riktning för en lem som svänger framåt (+) eller bakåt (−), med lite utåtvinkel
+const swing = (a, out = 0) => tmp.set(out, -Math.cos(a), -Math.sin(a)).normalize();
+
+function updateAvatar(dt, p) {
+  const s = body, k = damp(20, dt), live = performance.now() - pose.at < 500 && !p.auto;
+  s.phase += dt * p.cadence;
+  const air = p.air, duck = p.duck;
+
+  // 1. Grundrörelsen (springa, hoppa, ducka) blandas med spelarens riktiga leder
+  for (const side of ['L', 'R']) {
+    const sgn = side === 'L' ? -1 : 1, ph = s.phase + (side === 'L' ? 0 : Math.PI), sn = Math.sin(ph);
+    let th = 0.72 * sn + 0.18, kn = 0.25 + 1.0 * Math.max(0, Math.cos(ph)), ua = -0.65 * sn, el = 1.35, out = 0.2;
+    th = mix(th, side === 'L' ? 1.0 : 0.35, air); kn = mix(kn, side === 'L' ? 1.5 : 1.1, air); ua = mix(ua, 2.5, air); el = mix(el, 0.2, air); out = mix(out, 0.55, air);
+    th = mix(th, 1.32, duck); kn = mix(kn, 2.05, duck); ua = mix(ua, 0.75, duck); el = mix(el, 1.1, duck);
+    const base = { ['thigh' + side]: [th, sgn * 0.05], ['shin' + side]: [th - kn, 0], ['uarm' + side]: [ua, sgn * out], ['farm' + side]: [ua + el, sgn * -0.08] };
+    // Benen följer spelaren först när hen faktiskt lyfter eller flyttar benet, annars springer de
+    const thighDir = pose.limbs['thigh' + side];
+    const lift = live && thighDir ? smooth(0.3, 0.65, Math.acos(clamp(-thighDir.y, -1, 1))) * (1 - 0.8 * duck) : 0;
+    for (const n in base) {
+      const target = swing(...base[n]), real = live ? pose.limbs[n] : null, isLeg = n[0] === 't' || n[0] === 's';
+      s.weights[n] += ((real ? (isLeg ? lift : 1) : 0) - s.weights[n]) * damp(8, dt);
+      if (real) target.lerp(real, s.weights[n]);
+      s.dirs[n].lerp(target, k).normalize();
+    }
+  }
+  const lean = mix(0.14, 0.75, duck) - 0.1 * air;
+  tmp.set(0, Math.cos(lean), -Math.sin(lean)); if (live && pose.torso) tmp.lerp(pose.torso, 0.75 - 0.35 * duck);
+  s.torso.lerp(tmp, k).normalize();
+  s.shoulders.lerp(live && pose.shoulders ? pose.shoulders : tmp.set(1, 0, 0.13 * Math.sin(s.phase)), k).normalize();
+  s.head.lerp(live && pose.head ? pose.head : tmp.set(1, 0, 0), damp(12, dt)).normalize();
+
+  // 2. Placera delarna från höften och utåt. Höften läggs så att den lägsta foten når marken.
+  const foot = side => s.dirs['thigh' + side].y * LEN.thigh + s.dirs['shin' + side].y * LEN.shin;
+  const hipY = -Math.min(foot('L'), foot('R')) + 0.15;
+  const orient = (mesh, right, up) => { // bygger en vridning av "höger" och "uppåt"
+    const z = tmp.crossVectors(right, up).normalize(), x = tmp2.crossVectors(up, z).normalize();
+    mesh.quaternion.setFromRotationMatrix(basis.makeBasis(x, up, z));
+  };
+  parts.torso.position.set(0, hipY, 0); orient(parts.torso, s.shoulders, s.torso);
+  const chest = V3().copy(s.torso).multiplyScalar(LEN.torso - 0.08).add(parts.torso.position);
+  for (const [side, sgn] of [['L', -1], ['R', 1]]) {
+    const chain = (upper, lower, len, start) => {
+      parts[upper].position.copy(start); parts[upper].quaternion.setFromUnitVectors(DOWN, s.dirs[upper]);
+      parts[lower].position.copy(start).addScaledVector(s.dirs[upper], len); parts[lower].quaternion.setFromUnitVectors(DOWN, s.dirs[lower]);
+    };
+    chain('uarm' + side, 'farm' + side, LEN.uarm, V3().copy(chest).addScaledVector(s.shoulders, sgn * LEN.shoulder));
+    chain('thigh' + side, 'shin' + side, LEN.thigh, V3(sgn * LEN.hip, hipY, 0));
+  }
+  const neck = V3().copy(s.torso).lerp(UP, 0.65).normalize();
+  parts.head.position.copy(chest).addScaledVector(s.torso, 0.17); orient(parts.head, s.head, neck);
+  parts.scarf.position.copy(chest).addScaledVector(s.torso, 0.1); parts.scarf.position.x += 0.13; parts.scarf.position.z += 0.17;
+  parts.scarf.rotation.set(-0.9 - 0.25 * Math.sin(s.phase * 2) - air * 0.8, 0, 0.15 + 0.1 * Math.sin(s.phase));
+
+  // 3. Hela figuren: fil, hopphöjd, lutning i sidled och ett litet snubbel vid krock
+  avatar.position.set(p.x, p.y, 0);
+  avatar.rotation.set(-0.35 * p.stumble * Math.sin(p.stumble * 9), 0, clamp(-p.vx * 0.045, -0.3, 0.3) + 0.25 * p.stumble * Math.sin(p.stumble * 14));
+}
+
+/* ---------- 9. Spelregler, poäng och feedback --------------------------------------------------- */
+const player = { lane: 1, x: 0, vx: 0, airT: -1, y: 0, duck: 0, duckKey: false, duckCam: false, duckUntil: 0, stumble: 0, lastAir: -9, lastDuck: -9 };
+const game = { time: 0, left: 90, length: 90, speed: 12, gap: 2.3, rows: [], lastZ: 0, planLane: 1, history: [], score: 0, streak: 0, best: 0, cleared: 0, total: 0, byCamera: false, waiting: false, shake: 0, auto: true };
+
+const isDucking = () => player.duckKey || player.duckCam || game.time < player.duckUntil;
+function jump() { if (player.airT < 0) { player.airT = 0; if (!game.auto) sound.jump(); } }
+function setLane(l) { l = clamp(l, 0, 2); if (l !== player.lane) { player.lane = l; if (!game.auto) sound.step(); } }
+// Tar emot händelser från kroppsspårningen
+function onBodyMove(e) {
+  if (ui.mode !== 'spel' || !game.byCamera) return;
+  if (e.jumped) jump();
+  if (e.laneChanged) setLane(e.lane);
+  player.duckCam = e.ducking;
+}
+
+function resetRound(auto) {
+  game.rows.forEach(r => r.items.forEach(giveBack));
+  const tempo = CONFIG.tempo[auto ? 'lagom' : choice('tempo')], length = +choice('tid');
+  Object.assign(game, tempo, { auto, rows: [], history: [], time: 0, left: length, length, planLane: 1, score: 0, streak: 0, best: 0, cleared: 0, total: 0, waiting: false, shake: 0 });
+  Object.assign(player, { lane: 1, airT: -1, duckKey: false, duckCam: false, duckUntil: 0, stumble: 0, lastAir: -9, lastDuck: -9 });
+  if (!auto && game.byCamera) { player.lane = reader.lane; game.planLane = reader.lane; }
+  game.lastZ = -game.speed * (3.4 - game.gap);  // första hindret når fram efter 3,4 sekunder
+  showScore();
+}
+
+/* Väljer nästa hinder. Aldrig samma typ tre gånger i rad, och en fri fil ligger
+   alltid högst ett steg bort från där spelaren väntas stå. */
+function nextRow(z) {
+  const h = game.history, options = ['low', 'high', 'block', 'block'].filter(t => !(h.at(-1) === t && h.at(-2) === t));
+  const type = game.auto ? pick(['low', 'high']) : pick(options), kind = pick(byType(type)), row = { type, z, blocked: [], items: [], done: false };
+  h.push(type);
+  if (type === 'block') {
+    const here = game.planLane;
+    if (Math.random() < 0.85) row.blocked.push(here); else row.blocked.push(pick([0, 1, 2].filter(l => l !== here)));
+    if (Math.random() < 0.5) { // blockera en fil till, men lämna alltid en granne fri
+      const extra = [0, 1, 2].filter(l => !row.blocked.includes(l)).filter(l => [0, 1, 2].some(f => f !== l && !row.blocked.includes(f) && Math.abs(f - here) <= 1));
+      if (extra.length) row.blocked.push(pick(extra));
+    }
+    const free = [0, 1, 2].filter(l => !row.blocked.includes(l));
+    game.planLane = free.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0];
+    for (const l of row.blocked) { const o = takeObstacle(kind); o.position.set(CONFIG.laneX[l], 0, z); row.items.push(o); }
+  } else { const o = takeObstacle(kind); o.position.set(0, 0, z); row.items.push(o); }
+  game.rows.push(row);
+}
+
+/* Avgör om spelaren klarade hindret, med tidsmarginal före och efter */
+function judge(row) {
+  const passed = row.z / game.speed, { EARLY, LATE } = CONFIG.hit;     // sekunder sedan hindret nådde figuren
+  const ok = row.type === 'low' ? game.time - player.lastAir <= EARLY + passed
+    : row.type === 'high' ? game.time - player.lastDuck <= EARLY + passed
+    : !row.blocked.includes(player.lane);
+  if (!ok && passed < LATE) return;                                    // ge spelaren en liten chans till
+  row.done = true;
+  if (game.auto) return;
+  game.total++;
+  ok ? onClear() : onCrash(row);
+}
+function onClear() {
+  game.cleared++; game.streak++; game.best = Math.max(game.best, game.streak);
+  const times = game.streak >= 10 ? 3 : game.streak >= 5 ? 2 : 1, pts = CONFIG.points * times; // svit ger mer
+  game.score += pts;
+  floatText('+' + pts); sound.score(game.streak);
+  if (game.streak === 5 || game.streak === 10) { sound.streak(); flashText(game.streak === 5 ? 'Dubbla poäng!' : 'Tredubbla poäng!'); }
+  burst(player.x, 0.4, 0.2, 14, ['#ffffff', '#bfe0f5', '#ffd166'], 5);
+  showScore();
+}
+function onCrash(row) {
+  game.streak = 0; player.stumble = 1; game.shake = 1;
+  floatText('Oj!', 'krock'); sound.crash();
+  burst(player.x, row.type === 'high' ? 1.6 : 0.6, 0, 46, ['#ffffff', '#d9ecf8', '#a9cbe4'], 8);
+  // Hindret går sönder i ett snömoln i stället för att glida genom figuren
+  const hitItems = row.type === 'block' ? row.items.filter(o => Math.abs(o.position.x - CONFIG.laneX[player.lane]) < 0.1) : row.items;
+  hitItems.forEach(o => { o.visible = false; });
+  if (!calmMotion.matches) $('blixt').animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
+  showScore();
+}
+
+/* Ett steg i simuleringen. Används både i spelet och bakom menyn (auto = figuren spelar själv). */
+function step(dt) {
+  const g = game, p = player, dist = g.speed * dt;
+  g.time += dt;
+  moveWorld(dist, dt);
+
+  // Flytta hinder, bedöm dem och ta bort dem som har passerat
+  for (const r of g.rows) {
+    r.z += dist;
+    for (const o of r.items) { o.position.z = r.z; if (kinds[o.userData.kind].roll) o.children.forEach(m => { m.rotation.x += dt * (g.speed * 0.25 + 4); }); }
+  }
+  g.lastZ += dist;
+  const spacing = g.speed * g.gap;
+  while (g.lastZ - spacing > -CONFIG.viewDistance) {
+    g.lastZ -= spacing;
+    if (g.auto || -g.lastZ / g.speed < g.left - 0.6) nextRow(g.lastZ); // inget hinder efter att tiden är slut
+  }
+  if (g.auto) autopilot();
+
+  // Figurens fysik
+  if (p.airT >= 0) { p.airT += dt / CONFIG.jump.TIME; p.lastAir = g.time; if (p.airT >= 1) { p.airT = -1; burst(p.x, 0, 0.1, 6, ['#ffffff'], 2.4); } }
+  p.y = p.airT >= 0 ? 4 * CONFIG.jump.HEIGHT * p.airT * (1 - p.airT) : 0;
+  const ducking = isDucking() && p.airT < 0; if (ducking) p.lastDuck = g.time;
+  p.duck += ((ducking ? 1 : 0) - p.duck) * damp(16, dt);
+  const before = p.x; p.x += (CONFIG.laneX[p.lane] - p.x) * damp(11, dt); p.vx = (p.x - before) / dt;
+  p.stumble = Math.max(0, p.stumble - dt * 1.5); g.shake = Math.max(0, g.shake - dt * 2.6);
+
+  for (const r of g.rows) if (!r.done && r.z >= 0) judge(r);
+  const cut = g.auto ? 5 : 13;
+  while (g.rows[0]?.z > cut) g.rows.shift().items.forEach(giveBack);
+
+  updateAvatar(dt, { x: p.x, y: p.y, vx: p.vx, air: p.airT >= 0 ? Math.sin(Math.PI * p.airT) : 0, duck: p.duck, stumble: p.stumble, cadence: 6.5 + g.speed * 0.42, auto: g.auto || !g.byCamera });
+
+  if (!g.auto) { g.left -= dt; if (g.left <= 0) endRound(); }
+}
+function autopilot() {
+  const r = game.rows.find(r => !r.done); if (!r) return;
+  const eta = -r.z / game.speed;
+  if (r.type === 'low' && eta < 0.36) jump();
+  if (r.type === 'high' && eta < 0.3) player.duckUntil = game.time + 0.45;
+}
+
+/* Signalen: visar i god tid vad spelaren ska göra */
+const CUES = { hoppa: 'Hoppa', ducka: 'Ducka', vanster: 'Kliv åt vänster', hoger: 'Kliv åt höger', bra: 'Stå kvar' };
+let cueShown = '';
+function updateCue() {
+  const r = game.rows.find(r => !r.done), eta = r ? -r.z / game.speed : 9, show = eta < 2.1 && !game.waiting, el = $('signal');
+  if (el.hidden === show) el.hidden = !show;
+  if (!show) return;
+  let cue = r.type === 'low' ? 'hoppa' : r.type === 'high' ? 'ducka' : 'bra';
+  if (r.type === 'block' && r.blocked.includes(player.lane)) {
+    const free = [0, 1, 2].filter(l => !r.blocked.includes(l)).sort((a, b) => Math.abs(a - player.lane) - Math.abs(b - player.lane))[0];
+    cue = free < player.lane ? 'vanster' : 'hoger';
+  }
+  if (cue !== cueShown) { cueShown = cue; el.querySelector('use').setAttribute('href', '#i-' + cue); el.querySelector('span').textContent = CUES[cue]; }
+  el.style.setProperty('--kvar', clamp(eta / 2.1, 0, 1).toFixed(3));
+  el.classList.toggle('nu', eta < 0.55 && cue !== 'bra');
+}
+
+function showScore() {
+  $('poang').textContent = game.score;
+  $('svit').textContent = game.streak >= 2 ? `${game.streak} i rad${game.streak >= 10 ? ', ×3' : game.streak >= 5 ? ', ×2' : ''}` : '';
+}
+function floatText(text, cls = '') {
+  const at = V3(player.x, player.y + 2.3, 0).project(camera), b = document.createElement('b');
+  b.textContent = text; b.className = cls;
+  b.style.left = (at.x + 1) * 50 + '%'; b.style.top = (1 - at.y) * 50 + '%';
+  b.addEventListener('animationend', () => b.remove()); $('fx').append(b);
+}
+let bigTimer;
+function bigText(text, words = false) { clearTimeout(bigTimer); const el = $('stort'); el.textContent = text; el.hidden = !text; el.classList.toggle('text', words); }
+function flashText(text) { bigText(text, true); bigTimer = setTimeout(() => bigText(''), 1100); }
+
+/* ---------- 10. Gränssnitt, tangentbord och spelloop ----------------------------------------------- */
+const ui = { mode: 'meny', since: 0 };
+const choice = name => document.querySelector(`input[name=${name}]:checked`).value;
+
+function setMode(mode) {
+  ui.mode = mode; ui.since = performance.now();
+  document.body.dataset.lage = mode;
+  document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== mode; });
+  // Kamerabilden är stor under kalibreringen och liten i hörnet annars
+  if (mode === 'kalibrering') $('kalPlats').append(pipCanvas, $('stort')); else { $('pip').prepend(pipCanvas); document.body.append($('stort')); }
+  $('kalibreraOm').hidden = $('pausKalibrera').hidden = !game.byCamera;
+  document.activeElement?.blur();
+  bigText('');
+}
+function showMenuError(text) { $('menyFel').textContent = text; $('menyFel').hidden = !text; }
+
+function goMenu() { calibration.stop(); game.byCamera = false; closeCamera(); reader.base = null; showMenuError(''); setMode('meny'); resetRound(true); }
+
+let startId = 0; // gör att Avbryt under laddningen verkligen avbryter
+async function startWithCamera() {
+  const id = ++startId, KEY = 'snospurten.kamera';
+  showMenuError(''); setMode('laddar');
+  const say = t => { $('laddText').textContent = t; };
+  say('Väntar på att du godkänner kameran …'); $('laddStapel').style.width = '0';
+  // I en artefakt laddas sidan om när kameran godkänns. Märket gör att menyn kan förklara det.
+  store.set('sessionStorage', KEY, String(Date.now()));
+  let cameraOk = false;
+  try {
+    const model = loadTracker(f => { $('laddStapel').style.width = f * 100 + '%'; if (cameraOk) say(f < 1 ? `Laddar kroppsspårningen, ${Math.round(f * 100)} %` : 'Startar kroppsspårningen …'); });
+    model.catch(() => {}); // felet hanteras nedan
+    await openCamera(); cameraOk = true;
+    store.set('sessionStorage', KEY, null);
+    say('Laddar kroppsspårningen …');
+    await model;
+    if (id !== startId) return closeCamera();
+    game.byCamera = true;
+    setMode('kalibrering');
+  } catch (e) {
+    if (id !== startId) return;
+    console.warn(e);
+    goMenu();
+    showMenuError(cameraOk ? 'Kroppsspårningen gick inte att ladda. Kontrollera internetanslutningen och försök igen.' : e.message);
+  }
+}
+function startRound() { resetRound(false); setMode('spel'); flashText('Kör!'); sound.go(); }
+function runCalibration(after) { calibration.start(after); }
+let resumeAfterCalibration = false;
+function recalibrate() { resumeAfterCalibration = true; setMode('kalibrering'); runCalibration(afterCalibration); }
+function afterCalibration() {
+  if (!resumeAfterCalibration) return startRound();
+  resumeAfterCalibration = false; player.lane = 1; setMode('spel'); flashText('Kör!');
+}
+function pause(text = 'Spelet väntar på dig.') { if (ui.mode !== 'spel') return; $('pausText').textContent = text; setMode('paus'); }
+function resume() { if (ui.mode === 'paus') setMode('spel'); }
+
+function endRound() {
+  const key = 'snospurten.rekord', old = +store.get('localStorage', key) || 0, record = game.score > old;
+  if (record) store.set('localStorage', key, game.score);
+  $('slutPoang').textContent = game.score;
+  $('slutKlarade').textContent = `${game.cleared} av ${game.total}`;
+  $('slutSvit').textContent = game.best;
+  $('slutRekord').textContent = Math.max(old, game.score);
+  $('slutRubrik').textContent = record && old ? 'Nytt rekord!' : game.cleared === game.total && game.total ? 'Helt felfritt!' : 'Bra spurtat!';
+  $('slutTips').hidden = !game.byCamera;
+  setMode('slut'); sound.end();
+  resetRound(true);                       // banan rullar vidare bakom resultatet
+}
+
+/* Knappar */
+$('startKamera').onclick = () => { sound.unlock(); resumeAfterCalibration = false; startWithCamera(); };
+$('startTangent').onclick = () => { sound.unlock(); game.byCamera = false; startRound(); };
+$('laddAvbryt').onclick = () => { startId++; goMenu(); };
+$('kalibrera').onclick = () => { sound.unlock(); runCalibration(afterCalibration); };
+$('kalTillbaka').onclick = $('pausMeny').onclick = $('slutMeny').onclick = goMenu;
+$('kalibreraOm').onclick = $('pausKalibrera').onclick = recalibrate;
+$('pausknapp').onclick = () => pause();
+$('fortsatt').onclick = resume;
+$('igen').onclick = startRound;
+function toggleSound() { sound.on = !sound.on; store.set('localStorage', 'snospurten.ljud', sound.on ? 'på' : 'av'); showSound(); }
+function showSound() { const b = $('ljud'); b.setAttribute('aria-pressed', sound.on); b.setAttribute('aria-label', sound.on ? 'Ljud på' : 'Ljud av'); $('ljudVag').setAttribute('d', sound.on ? 'M33 17c4 4 4 10 0 14M39 11c8 7 8 19 0 26' : 'M33 18l12 12M45 18L33 30'); }
+$('ljud').onclick = () => { sound.unlock(); toggleSound(); };
+showSound();
+
+/* Tangentbord: pilar eller WASD, mellanslag = hoppa, P/Esc = paus, C = kalibrera, M = ljud */
+addEventListener('keydown', e => {
+  sound.unlock();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'm') return toggleSound();
+  if (k === 'escape' || k === 'p') return ui.mode === 'spel' ? pause() : resume();
+  if (ui.mode !== 'spel') return;
+  if (k === 'c' && game.byCamera) return recalibrate();
+  const act = { arrowleft: () => setLane(player.lane - 1), a: () => setLane(player.lane - 1), arrowright: () => setLane(player.lane + 1), d: () => setLane(player.lane + 1),
+    arrowup: jump, w: jump, ' ': jump, arrowdown: () => { player.duckKey = true; }, s: () => { player.duckKey = true; } }[k];
+  if (act) { e.preventDefault(); if (!e.repeat) act(); }
+});
+addEventListener('keyup', e => { if (['arrowdown', 's'].includes(e.key.toLowerCase())) player.duckKey = false; });
+addEventListener('blur', () => { player.duckKey = false; });
+
+/* Svep på pekskärm */
+let swipe = null;
+$('scen').addEventListener('pointerdown', e => { sound.unlock(); swipe = { x: e.clientX, y: e.clientY }; });
+$('scen').addEventListener('pointermove', e => {
+  if (!swipe || ui.mode !== 'spel') return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 34) return;
+  if (Math.abs(dx) > Math.abs(dy)) setLane(player.lane + Math.sign(dx)); else if (dy < 0) jump(); else player.duckUntil = game.time + 0.75;
+  swipe = null;
+});
+addEventListener('pointerup', () => { swipe = null; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+/* Kameran i 3D-världen: snett framifrån i menyn, bakom figuren i spelet */
+const view = { pos: V3(-5.4, 1.9, -5.2), look: V3(0, 1.15, 0), sx: 0, sy: 0, ratio: Math.min(devicePixelRatio || 1, 1.75), w: 0, h: 0 };
+function updateCamera(dt) {
+  const w = innerWidth, h = innerHeight, narrow = w <= 760, playing = ui.mode === 'spel' || ui.mode === 'paus' || (ui.mode === 'kalibrering' && resumeAfterCalibration);
+  if (w !== view.w || h !== view.h) { view.w = w; view.h = h; renderer.setPixelRatio(view.ratio); renderer.setSize(w, h, false); }
+  const aspect = w / h, k = damp(3.2, dt);
+  // I stående format backar kameran så att alla tre filerna får plats
+  const far = clamp(1.15 / aspect, 1, 1.7);
+  view.pos.lerp(playing ? tmp.set(player.x * 0.32, 3.7 * mix(1, far, 0.6), 6.4 * far) : tmp.set(-5.4, 1.9, -5.2), k);
+  view.look.lerp(playing ? tmp.set(player.x * 0.32, 1.15, -7) : tmp.set(0, 1.15, 0), k);
+  // Skjuter bilden åt sidan så att panelen inte täcker figuren
+  view.sx += ((playing ? 0 : narrow ? 0 : 0.19) - view.sx) * k; view.sy += ((playing ? 0 : narrow ? 0.27 : 0) - view.sy) * k;
+  camera.position.copy(view.pos);
+  if (game.shake > 0 && !calmMotion.matches) { const a = game.shake ** 2 * 0.22; camera.position.x += (Math.random() - 0.5) * a * 2; camera.position.y += (Math.random() - 0.5) * a * 2; }
+  camera.lookAt(view.look);
+  camera.aspect = aspect; camera.fov = aspect < 1 ? 66 : 55;
+  camera.setViewOffset(w, h, -view.sx * w, view.sy * h, w, h);   // uppdaterar även projektionen
+}
+
+/* Sänker upplösningen, och till sist skuggorna, om datorn inte hinner med */
+const perf = { sum: 0, n: 0 };
+function adaptQuality(dt) {
+  if (dt > 0.2) return;
+  perf.sum += dt; if (++perf.n < 90) return;
+  const avg = perf.sum / perf.n; perf.sum = perf.n = 0;
+  if (avg < 0.026) return;
+  if (view.ratio > 0.8) { view.ratio *= 0.8; view.w = 0; } else if (sun.castShadow) sun.castShadow = false;
+}
+
+/* Spelloopen */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = clamp((now - last) / 1000, 0.001, 0.25); last = now;
+  try { track(performance.now()); } catch (e) { console.error(e); closeCamera(); goMenu(); showMenuError('Kroppsspårningen stannade. Starta kameran igen.'); }
+
+  // Vänta om spelaren har gått ur bild
+  const lost = ui.mode === 'spel' && game.byCamera && performance.now() - tracker.seenAt > CONFIG.pose.LOST_AFTER * 1000;
+  if (lost !== game.waiting) { game.waiting = lost; bigText(lost ? 'Kliv in i bild' : '', true); }
+
+  const run = (ui.mode === 'spel' && !game.waiting) || (game.auto && ui.mode !== 'paus');
+  if (run) for (let n = Math.ceil(dt / 0.02), i = 0; i < n && (i === 0 || run); i++) step(dt / n);
+  if (ui.mode === 'spel') { updateCue(); $('tid').firstElementChild.style.transform = `scaleX(${clamp(game.left / game.length, 0, 1)})`; }
+  updateCamera(dt);
+  renderer.render(scene, camera);
+  adaptQuality(dt);
+}
+
+/* Efter en omladdning i en artefakt: visa att man är mitt i kamerastarten */
+{
+  const at = +store.get('sessionStorage', 'snospurten.kamera');
+  store.set('sessionStorage', 'snospurten.kamera', null);
+  if (at && Date.now() - at < 60000) $('startKamera').textContent = 'Fortsätt med kamera';
+}
+resetRound(true);
+requestAnimationFrame(frame);
+
+// Handtag för felsökning i webbläsarens konsol, till exempel snospurten.reader.rise
+window.snospurten = { CONFIG, game, player, reader, tracker, calibration, ui, view, measure, PoseReader, step, jump, setLane };
+</script>
+</body>
+</html>
