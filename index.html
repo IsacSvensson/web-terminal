@@ -293,7 +293,7 @@ const CONFIG = {
       './mediapipe/vision_wasm_internal.wasm',
       'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm/vision_wasm_internal.wasm'] },
     model: { bytes: 5777746, urls: [
-      './mediapipe/pose_landmarker_lite.task',
+      './mediapipe/pose_landmarker_lite.json', // samma modell som base64: {"base64": "…"}
       'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'] },
   },
 };
@@ -394,7 +394,9 @@ async function fetchBytes({ urls, bytes }, onBytes) {
       if (size < bytes / 2) throw new Error(`Oväntat innehåll i ${url}`);
       const out = new Uint8Array(size); let at = 0;
       for (const c of chunks) { out.set(c, at); at += c.length; }
-      return out;
+      if (!url.endsWith('.json')) return out;
+      const text = atob(JSON.parse(new TextDecoder().decode(out)).base64);
+      return Uint8Array.from(text, c => c.charCodeAt(0));
     } catch (e) { lastError = e; onBytes(0); }
   }
   throw lastError;
@@ -404,7 +406,7 @@ async function fetchBytes({ urls, bytes }, onBytes) {
 async function loadTracker(onProgress) {
   if (tracker.landmarker) return;
   const { bundle, loader, wasm, model } = CONFIG.mediapipe, got = [0, 0], total = wasm.bytes + model.bytes;
-  const report = i => n => { got[i] = n; onProgress(clamp((got[0] + got[1]) / total, 0, 1)); };
+  const report = i => n => { got[i] = Math.min(n, [wasm, model][i].bytes); onProgress(clamp((got[0] + got[1]) / total, 0, 1)); };
   const [lib, wasmBytes, modelBytes] = await Promise.all([
     import(bundle),
     tracker.wasmBytes ?? fetchBytes(wasm, report(0)),

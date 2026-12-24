@@ -54,4 +54,11 @@ Kamerabilden tolkas på den egna enheten. Den sparas inte och skickas inte vidar
 
 ## Egen server
 
-Lägg `vision_wasm_internal.wasm` och `pose_landmarker_lite.task` i mappen `mediapipe/` bredvid `index.html`, så används de i stället för CDN. Artefakten på claude.ai är publicerad så.
+Vill du slippa CDN för kroppsspårningens stora filer kan du lägga dem i mappen `mediapipe/` bredvid `index.html`. Då används de i första hand. Artefakten på claude.ai är uppbyggd så.
+
+- `vision_wasm_internal.wasm` från npm-paketet `@mediapipe/tasks-vision@0.10.35`
+- `pose_landmarker_lite.json`, som är modellfilen `pose_landmarker_lite.task` packad som base64:
+
+```bash
+python3 -c "import base64,json; print(json.dumps({'base64': base64.b64encode(open('pose_landmarker_lite.task','rb').read()).decode()}))" > mediapipe/pose_landmarker_lite.json
+```
