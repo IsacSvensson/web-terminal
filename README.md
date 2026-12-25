@@ -3,6 +3,7 @@
 Ett rörelsespel i 3D för hemmabruk. Barnen hoppar, duckar och kliver i sidled framför webbkameran, och figuren på banan gör likadant.
 
 - **Fjälltoppen:** tre hjärtan och en ny, svårare nivå var 30:e sekund. Tio klarade hinder i rad ger ett hjärta tillbaka.
+- **Två miljöer:** vinter eller djungel med tempelruiner, lianer och stenbumlingar. Väljs i menyn. Reglerna och topplistorna är gemensamma.
 - **Stjärnor och superkrafter:** stjärnorna laddar superkraften, som startas med en rörelse.
 - **Tidsrunda:** jämnt tempo i 60, 90 eller 180 sekunder. Ingen kan förlora.
 - Varje barn har en egen spelare med färger, topplisteplaceringar och gränser som passar just dess hopp.
@@ -88,7 +89,7 @@ docker compose up -d
 | Superkraft | Rörelse | Vad händer |
 |---|---|---|
 | Flyg | Armarna rakt ut i cirka en halv sekund | Figuren flyger över hindren i minst 5 sekunder |
-| Jättesnöboll | Spring på stället med höga knän, fyra steg | En snöboll krossar hindren i minst 5 sekunder. Knäna måste synas i bild. |
+| Jättesnöboll | Spring på stället med höga knän, fyra steg | En snöboll krossar hindren i minst 5 sekunder. I djungeln är det en stenbumling. Knäna måste synas i bild. |
 | Färdmedel | Händerna på huvudet i cirka en halv sekund, som en hjälm | Skateboard, hoverboard, kickbike, cykel eller inlines. Farten ökar hela tiden tills man kör in i ett hinder. Då försvinner färdmedlet i stället för ett hjärta, och farten går tillbaka till den vanliga. |
 
 **Turas om.** Välj flera spelare i menyn. Efter varje runda håller nästa barn upp händerna, och kameran ställs in på nytt av sig själv.
@@ -120,6 +121,7 @@ node test/webb/fjall.mjs             # hela spelet i webbläsare, kräver Playwr
 node test/webb/ovrigt.mjs
 node test/webb/kraft.mjs
 node test/webb/fard.mjs
+node test/webb/djungel.mjs
 node test/webb/kamera.mjs
 ```
 
@@ -129,6 +131,7 @@ node test/webb/kamera.mjs
 | `public/js/reader.js` | Rörelsetolkning, kalibrering och övning |
 | `public/js/rules.js`, `game.js` | Svårighetskurva, hinder, poäng och hjärtan |
 | `public/js/recorder.js` | Loggen per hinder |
+| `public/js/djungel.js` | Djungelmiljön: hinder, tempel, växter och himlar |
 | `public/js/world.js`, `avatar.js`, `krafter.js` | 3D-världen, figuren, stjärnor, superkrafter och färdmedel |
 | `server/` | Webbserver, API och SQLite |
 

@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { clamp, mix, damp, smooth } from './util.js';
-import { THREE, V3, Color, Matrix4, Mesh, Group, scene, build, matte, box, ball, blob, cyl } from './world.js';
+import { env, THREE, V3, Color, Matrix4, Mesh, Group, scene, build, matte, box, ball, blob, cyl } from './world.js';
 
 /* ---------- 8. Figuren som speglar spelaren ----------------------------------------------------- */
 /* Varje kroppsdel beskrivs av en riktning (enhetsvektor). Riktningarna kommer från
@@ -14,21 +14,23 @@ const avatar = new Group(), parts = {}, pose = { limbs: {}, torso: null, shoulde
 
 /* Bygger figuren i spelarens färger */
 export function dress({ jacket, hat }) {
-  const skin = '#f0b48c', dark = '#' + new Color(jacket).multiplyScalar(0.6).getHexString(), pants = '#1f4e79', white = '#ffffff', boot = '#4a3328';
+  const skin = '#f0b48c', dark = '#' + new Color(jacket).multiplyScalar(0.6).getHexString(), j = env.name === 'djungel', pants = j ? '#a98c5b' : '#1f4e79', white = j ? '#e9dcb8' : '#ffffff', boot = j ? '#6b4423' : '#4a3328', hand = j ? skin : '#ffffff', leather = '#7a4d2a';
   const make = (name, list) => { if (parts[name]) { parts[name].geometry.dispose(); parts[name].geometry = build(list); return; } const m = new Mesh(build(list), matte); m.castShadow = true; avatar.add(m); parts[name] = m; };
   const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
   // Lemmar byggs hängande nedåt från origo, så att de kan vridas runt leden
   for (const s of ['L', 'R']) {
     make('uarm' + s, [[cap(0.105, LEN.uarm), jacket, [0, -LEN.uarm / 2, 0]]]);
-    make('farm' + s, [[cap(0.095, LEN.farm - 0.05), jacket, [0, -LEN.farm / 2 + 0.03, 0]], [cyl, white, [0, -LEN.farm + 0.03, 0], [0, 0, 0], [0.115, 0.08, 0.115]], [ball, '#ffffff', [0, -LEN.farm - 0.09, 0], [0, 0, 0], [0.12, 0.14, 0.12]], [ball, '#ffffff', [s === 'L' ? 0.1 : -0.1, -LEN.farm - 0.04, 0], [0, 0, 0], [0.05, 0.08, 0.05]]]);
+    make('farm' + s, [[cap(0.095, LEN.farm - 0.05), jacket, [0, -LEN.farm / 2 + 0.03, 0]], [cyl, white, [0, -LEN.farm + 0.03, 0], [0, 0, 0], [0.115, 0.08, 0.115]], [ball, hand, [0, -LEN.farm - 0.09, 0], [0, 0, 0], [0.12, 0.14, 0.12]], [ball, hand, [s === 'L' ? 0.1 : -0.1, -LEN.farm - 0.04, 0], [0, 0, 0], [0.05, 0.08, 0.05]]]);
     make('thigh' + s, [[cap(0.13, LEN.thigh - 0.06), pants, [0, -LEN.thigh / 2, 0]]]);
     make('shin' + s, [[cap(0.11, LEN.shin - 0.1), pants, [0, -LEN.shin / 2 + 0.03, 0]], [cyl, boot, [0, -LEN.shin + 0.03, 0], [0, 0, 0], [0.135, 0.22, 0.135]], [ball, boot, [0, -LEN.shin - 0.05, -0.08], [0, 0, 0], [0.135, 0.1, 0.23]], [cyl, white, [0, -LEN.shin + 0.14, 0], [0, 0, 0], [0.15, 0.06, 0.15]]]);
   }
   // Bål med ryggsäck (figuren ses mest bakifrån). Framåt är −z.
   make('torso', [[cap(0.25, 0.3), jacket, [0, 0.3, 0], [0, 0, 0], [1.08, 1, 0.86]], [cyl, dark, [0, 0.05, 0], [0, 0, 0], [0.275, 0.1, 0.225]], [box, '#ffffff', [0, 0.3, -0.215], [0, 0, 0], [0.035, 0.44, 0.02]],
-    [cap(0.15, 0.16), '#2f7fb5', [0, 0.32, 0.24], [0, 0, 0], [1.15, 1.05, 0.8]], [box, '#ffffff', [0, 0.27, 0.36], [0, 0, 0], [0.22, 0.15, 0.03]], [cyl, '#ffffff', [0, 0.6, 0], [0, 0, 0], [0.2, 0.13, 0.2]]]);
+    [cap(0.15, 0.16), j ? leather : '#2f7fb5', [0, 0.32, 0.24], [0, 0, 0], [1.15, 1.05, 0.8]], [box, j ? '#d9a441' : '#ffffff', [0, 0.27, 0.36], [0, 0, 0], [0.22, 0.15, 0.03]], [cyl, white, [0, 0.6, 0], [0, 0, 0], [0.2, 0.13, 0.2]]]);
   make('head', [[ball, skin, [0, 0.2, 0], [0, 0, 0], [0.27, 0.27, 0.26]], [ball, '#5b3a26', [0, 0.2, 0.035], [0, 0, 0], [0.275, 0.25, 0.25]],
-    [new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2), hat, [0, 0.25, 0.01], [0.12, 0, 0], [0.3, 0.32, 0.3]], [new THREE.TorusGeometry(0.285, 0.055, 8, 22), white, [0, 0.27, 0.01], [Math.PI / 2 + 0.12, 0, 0]], [blob, white, [0, 0.62, 0.05], [0, 0, 0], [0.12, 0.12, 0.12]],
+    // Äventyrarhatt med brätte i djungeln, toppluva i vintern. Båda i spelarens färg.
+    ...(j ? [[cyl, hat, [0, 0.32, 0.01], [0.08, 0, 0], [0.5, 0.035, 0.48]], [new THREE.CylinderGeometry(0.8, 1, 1, 16), hat, [0, 0.45, 0.01], [0.08, 0, 0], [0.29, 0.27, 0.3]], [cyl, '#3d2a1c', [0, 0.36, 0.01], [0.08, 0, 0], [0.297, 0.07, 0.307]]] : [
+    [new THREE.SphereGeometry(1, 20, 10, 0, 7, 0, Math.PI / 2), hat, [0, 0.25, 0.01], [0.12, 0, 0], [0.3, 0.32, 0.3]], [new THREE.TorusGeometry(0.285, 0.055, 8, 22), white, [0, 0.27, 0.01], [Math.PI / 2 + 0.12, 0, 0]], [blob, white, [0, 0.62, 0.05], [0, 0, 0], [0.12, 0.12, 0.12]]]),
     ...[-1, 1].flatMap(s => [[ball, '#12304f', [s * 0.1, 0.2, -0.245], [0, 0, 0], [0.034, 0.045, 0.02]], [ball, '#ee8f7a', [s * 0.16, 0.12, -0.215], [0, 0, 0], [0.045, 0.03, 0.02]], [ball, skin, [s * 0.265, 0.17, 0], [0, 0, 0], [0.04, 0.06, 0.04]]]),
     [ball, '#e39a72', [0, 0.14, -0.265], [0, 0, 0], [0.035, 0.03, 0.03]], [new THREE.TorusGeometry(0.075, 0.014, 6, 12, Math.PI), '#7a1220', [0, 0.1, -0.245], [0, 0, Math.PI]]]);
   make('scarf', [[box, white, [0, -0.16, 0], [0, 0, 0], [0.13, 0.34, 0.035]], [box, jacket, [0, -0.12, 0], [0, 0, 0], [0.132, 0.05, 0.037]], [box, jacket, [0, -0.24, 0], [0, 0, 0], [0.132, 0.05, 0.037]]]);

@@ -4,7 +4,7 @@ import { clamp, damp, pick, smooth } from './util.js';
 import { modeFrom, Planner, freeLane, withRide, rideBoost } from './rules.js';
 import { Recorder } from './recorder.js';
 import { sound } from './sound.js';
-import { burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack, setFade } from './world.js';
+import { env, burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack, setFade } from './world.js';
 import { updateAvatar } from './avatar.js';
 import { takeStar, giveStar, drawPowers, BALL_Z } from './krafter.js';
 
@@ -27,7 +27,7 @@ export function resetRound({ key = 'tid-90-lagom', auto = false, demo = false, l
     score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: mode.hearts, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo, stars: [], energy: 0, power: null, ride: null, tally: { stars: 0, starsTotal: 0, hands: 0, handsTotal: 0, flyga: 0, snoboll: 0, aka: 0, waits: [], rides: [] }, readyAt: 0 });
   Object.assign(player, { lane, airT: -1, duckKey: false, duckCam: false, duckUntil: 0, stumble: 0, lastAir: -9, lastDuck: -9, fly: 0, handAt: [-9, -9] });
   g.planner.lane = lane; g.planner.maybe = [lane];
-  setTheme(mode.climb && !auto ? CONFIG.climb.themes[0] : 'skymning');
+  setTheme(mode.climb && !auto ? env.themes[0] : env.start);
   on.score();
 }
 
@@ -86,7 +86,7 @@ function runPower(dt) {
   w.t += dt;
   for (const r of g.rows) if (!r.done && r.z >= (w.name === 'snoboll' ? BALL_Z : 0)) {
     r.done = true; g.total++;                                          // räknas som klarat men loggas inte som en rörelse
-    if (w.name === 'snoboll') { for (const o of r.items) { o.visible = false; burst(o.position.x || player.x, 1, r.z, 26, ['#ffffff', '#d9ecf8', '#a9cbe4'], 8); } sound.noise(0.25, 0.6, 1200); }
+    if (w.name === 'snoboll') { for (const o of r.items) { o.visible = false; burst(o.position.x || player.x, 1, r.z, 26, env.dust, 8); } sound.noise(0.25, 0.6, 1200); }
     cleared();
   }
   if (w.t < w.time) return;
@@ -105,7 +105,7 @@ function judge(row) {
   if (g.auto) return;
   if (!ok && g.ride) {                                                        // färdmedlet tar smällen, sviten och hjärtat är kvar
     g.total++; g.recorder.judged(row, ok, g.time - passed, g.speed); g.safeUntil = g.time + 1.8; g.shake = 0.7; player.stumble = 0.7;
-    row.items.forEach(o => { o.visible = false; }); burst(player.x, 0.8, 0, 50, ['#ffffff', '#d9ecf8', '#ffd166'], 8); endRide(); sound.lost(); on.score(); return;
+    row.items.forEach(o => { o.visible = false; }); burst(player.x, 0.8, 0, 50, [...env.dust, '#ffd166'], 8); endRide(); sound.lost(); on.score(); return;
   }
   g.total++;
   g.recorder.judged(row, ok, g.time - passed, g.speed);
@@ -127,8 +127,8 @@ function cleared() {
 function crashed(row) {
   const g = game;
   g.streak = 0; g.heartCount = 0; player.stumble = 1; g.shake = 1;
-  sound.crash(); burst(player.x, row.type === 'high' ? 1.6 : 0.6, 0, 46, ['#ffffff', '#d9ecf8', '#a9cbe4'], 8);
-  // Hindret går sönder i ett snömoln i stället för att glida genom figuren
+  sound.crash(); burst(player.x, row.type === 'high' ? 1.6 : 0.6, 0, 46, env.dust, 8);
+  // Hindret går sönder i ett moln av snö eller damm i stället för att glida genom figuren
   (row.type === 'block' ? row.items.filter(o => Math.abs(o.position.x - CONFIG.laneX[player.lane]) < 0.1) : row.items).forEach(o => { o.visible = false; });
   // Direkt efter en krock är man skyddad en stund, så att en miss aldrig kostar två hjärtan
   if (g.mode.climb && g.time > g.safeUntil) { g.hearts--; g.safeUntil = g.time + 1.8; }
@@ -140,7 +140,7 @@ export function step(dt) {
   const g = game, p = player;
   g.time += dt;
   const d = moveRide(dt, g.mode.at(g.time)); g.speed += (d.speed - g.speed) * damp(1.5, dt);
-  if (d.level !== g.level) { g.level = d.level; if (!g.auto) { const t = CONFIG.climb.themes; setTheme(t[Math.floor((d.level - 1) / 2) % t.length]); sound.level(); on.level(d.level); } }
+  if (d.level !== g.level) { g.level = d.level; if (!g.auto) { const t = env.themes; setTheme(t[Math.floor((d.level - 1) / 2) % t.length]); sound.level(); on.level(d.level); } }
   const dist = g.speed * dt;
   moveWorld(dist, dt); updateTheme(dt);
 
@@ -154,7 +154,7 @@ export function step(dt) {
   if (g.auto) autopilot();
 
   // Figurens fysik
-  if (p.airT >= 0) { p.airT += dt / CONFIG.jump.TIME; p.lastAir = g.time; if (p.airT >= 1) { p.airT = -1; burst(p.x, 0, 0.1, 6, ['#ffffff'], 2.4); } }
+  if (p.airT >= 0) { p.airT += dt / CONFIG.jump.TIME; p.lastAir = g.time; if (p.airT >= 1) { p.airT = -1; burst(p.x, 0, 0.1, 6, [env.dust[0]], 2.4); } }
   p.fly += ((g.power?.name === 'flyga' ? 1 : 0) - p.fly) * damp(5, dt); if (p.fly < 0.002) p.fly = 0;
   p.y = (p.airT >= 0 ? 4 * CONFIG.jump.HEIGHT * p.airT * (1 - p.airT) : 0) + p.fly * 3.9;
   const ducking = (p.duckKey || p.duckCam || g.time < p.duckUntil) && p.airT < 0 && p.fly < 0.3; if (ducking) p.lastDuck = g.time;

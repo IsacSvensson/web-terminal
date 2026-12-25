@@ -1,6 +1,6 @@
 /* Alla värden som är tänkta att justeras. Tider i sekunder, avstånd i meter. */
 export const CONFIG = {
-  version: '2.2.0',
+  version: '2.3.0',
   laneX: [-2.4, 0, 2.4],               // banans tre filer: Vänster, Mitten, Höger
   viewDistance: 105,                   // så långt fram ställs hindren ut
   points: 10,
@@ -16,7 +16,12 @@ export const CONFIG = {
     cue: { start: 2.4, step: -0.13, limit: 1.2 },   // så länge i förväg visas signalen
     twoLanes: { start: 0.1, step: 0.12, limit: 0.85 }, // andel blockader som täcker två filer
     comboFrom: 3, combo: { start: 0, step: 0.1, limit: 0.4 }, comboGap: { start: 1.6, step: -0.06, limit: 1.15 },
-    themes: ['dag', 'skymning', 'natt', 'norrsken'],
+  },
+
+  // Miljöerna följer samma regler. themes = himlar som byts varannan nivå i Fjälltoppen, start = himlen i menyn och tidsrundan
+  miljo: {
+    vinter: { themes: ['dag', 'skymning', 'natt', 'norrsken'], start: 'skymning', dust: ['#ffffff', '#d9ecf8', '#a9cbe4'], ball: 'Jättesnöboll' },
+    djungel: { themes: ['djungel', 'solnedgang', 'djungelnatt', 'guldstaden'], start: 'djungel', dust: ['#c9b98d', '#8f8a70', '#6fa545'], ball: 'Jättebumling' },
   },
 
   // Stjärnor laddar superkraften. De ligger mellan hindren när det finns tid att ta dem.

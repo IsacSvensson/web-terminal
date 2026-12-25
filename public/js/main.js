@@ -7,7 +7,7 @@ import { figur } from './figur.js';
 import { modeFrom } from './rules.js';
 import { StandStill, PowerReader, Practice, PRACTICE_STEPS } from './reader.js';
 import { tracker, reader, on as camera_, loadTracker, openCamera, closeCamera, track, listCameras, currentCamera } from './tracker.js';
-import { V3, renderer, scene, camera, sun } from './world.js';
+import { env, setMiljo, V3, renderer, scene, camera, sun } from './world.js';
 import { dress, setAvatarPose } from './avatar.js';
 import { player, game, on, jump, setLane, resetRound, step, nextCue, powerReady, usePower } from './game.js';
 
@@ -246,7 +246,7 @@ function report(finished) {
   const id = newest = crypto.randomUUID(), round1 = v => Math.round(v * 10) / 10;
   return saveRound({ id, profileId: who.id, startedAt, mode: g.mode.key, input: g.byCamera ? 'kamera' : 'tangent', score: g.score, cleared: g.cleared, total: g.total, streak: g.best, level: g.level,
     seconds: round1(g.time), finished, obstacles: g.recorder.finish(),
-    meta: { version: CONFIG.version, renderFps: playTime ? round1(frames / playTime) : null, screen: `${innerWidth}x${innerHeight}`, ...g.tally,
+    meta: { version: CONFIG.version, renderFps: playTime ? round1(frames / playTime) : null, screen: `${innerWidth}x${innerHeight}`, miljo: env.name, ...g.tally,
       ...(g.byCamera && { trackFps: round1(tracker.fps), trackMs: round1(tracker.cost), delegate: tracker.delegate, limits: r.limits, body: +r.base.body.toFixed(3), jumps: r.jumps, earlyJumps: r.earlyJumps, falseStarts: r.falseStarts, ducks: r.ducks }) } });
 }
 async function endRound() {
@@ -270,7 +270,7 @@ on.end = endRound;
 on.clear = points => { floatText('+' + points); if (game.streak === 5 || game.streak === 10) { sound.streak(); flashText(game.streak === 5 ? 'Dubbla poäng!' : 'Tredubbla poäng!'); } };
 on.crash = () => { floatText('Oj!', 'krock'); if (!calmMotion.matches) $('blixt').animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); };
 on.level = level => { $('niva').textContent = 'Nivå ' + level; flashText('Nivå ' + level); };
-const POWERS = { flyga: 'Flyg!', snoboll: 'Jättesnöboll!' }, RIDE_NAMES = { skateboard: 'Skateboard', hoverboard: 'Hoverboard', kickbike: 'Kickbike', cykel: 'Cykel', inlines: 'Inlines' };
+const POWERS = { flyga: 'Flyg!', get snoboll() { return env.ball + '!'; } }, RIDE_NAMES = { skateboard: 'Skateboard', hoverboard: 'Hoverboard', kickbike: 'Kickbike', cykel: 'Cykel', inlines: 'Inlines' };
 on.star = s => { if (s.side) floatText('+' + CONFIG.stars.handPoints, 'stjarna'); };
 on.ready = () => { powers.reset(); flashText('Superkraft!'); };
 on.power = name => { if (name) { flashText(POWERS[name]); $('aktiv').firstElementChild.textContent = POWERS[name].replace('!', ''); } };
@@ -402,9 +402,15 @@ function frame(now) {
   if (ui.mode === 'spel') { updateCue(); updatePower(); if (!game.mode.climb) $('tid').firstElementChild.style.transform = `scaleX(${clamp(game.left / game.mode.seconds, 0, 1)})`; }
   updateCamera(dt); renderer.render(scene, camera); adaptQuality(dt);
 }
-resetRound({ auto: true });
+/* Miljön sparas på datorn och gäller alla spelare */
+function chooseMiljo(name) {
+  setMiljo(name); $('bollNamn').textContent = env.ball; dress(who); resetRound({ auto: true });
+  document.querySelector(`input[name=miljo][value=${env.name}]`).checked = true;
+}
+document.querySelectorAll('input[name=miljo]').forEach(r => { r.onchange = () => { store.set('miljo', r.value); chooseMiljo(r.value); }; });
+chooseMiljo(store.get('miljo') ?? 'vinter');
 showPlayers();
 requestAnimationFrame(frame);
 
 // Handtag för felsökning och tester, till exempel snospurten.reader.rise i konsolen
-window.snospurten = { CONFIG, game, player, reader, tracker, calibration, ui, view, step, jump, setLane, nextCue, powers, usePower, powerReady, get counting() { return counting; }, get who() { return who; } };
+window.snospurten = { env, CONFIG, game, player, reader, tracker, calibration, ui, view, step, jump, setLane, nextCue, powers, usePower, powerReady, get counting() { return counting; }, get who() { return who; } };

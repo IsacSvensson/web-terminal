@@ -2,6 +2,7 @@
 import * as THREE from '/vendor/three/three.module.js';
 import { CONFIG } from './config.js';
 import { $, mix, damp, smooth, pick } from './util.js';
+import { JUNGLE_THEMES, paintJungle, paintPath, paintSign, makeJungle } from './djungel.js';
 
 await document.fonts.load('104px "Lilita One"').catch(() => {});   // skylten DUCKA! ritas med typsnittet
 const { Vector3, Quaternion, Matrix4, Color, Mesh, Group } = THREE;
@@ -15,6 +16,7 @@ const THEMES = {
   dag: { sky: ['#2b78bd', '#6fb0de', '#b5d9ee', '#dcedf7', '#e4f1fa'], ridge: ['#ffffff', '#b7cfe2'], stars: 0, hemi: ['#e4f2ff', '#dfe6ee', 2.0], sun: ['#fff1d6', 2.7] },
   skymning: { sky: ['#1d4f80', '#4b88b8', '#a9cbdc', '#f6cdb0', '#fbd3b6'], ridge: ['#e9f1f7', '#b9cfdf'], stars: 0.6, hemi: ['#cfe6ff', '#e9c6b4', 1.9], sun: ['#ffd7ab', 2.6] },
   natt: { sky: ['#0a1c38', '#14325c', '#27507f', '#46719c', '#5b86ad'], ridge: ['#8fb0d0', '#41658c'], stars: 1, hemi: ['#a9c9f5', '#8aa4c4', 1.55], sun: ['#cfe0ff', 1.5] },
+  ...JUNGLE_THEMES,
   norrsken: { sky: ['#06142a', '#0a2340', '#123650', '#2b5a74', '#4f8097'], ridge: ['#9cc3d6', '#3d6a84'], stars: 1, aurora: true, hemi: ['#a9cdf0', '#86aac0', 1.55], sun: ['#c4f5e6', 1.4] },
 };
 const scene = new THREE.Scene(), start = THEMES.skymning;
@@ -67,6 +69,7 @@ const skyFor = name => (skies[name] ??= canvasTexture(2048, 512, (c, w, h) => {
     const f = c.createLinearGradient(0, y - len, 0, y); f.addColorStop(0, `rgba(${color},0)`); f.addColorStop(0.8, `rgba(${color},${glow})`); f.addColorStop(1, `rgba(${color},0)`);
     c.fillStyle = f; c.fillRect(x, y - len, 3, len);
   }
+  if (t.jungle) return paintJungle(c, w, h, t);
   // Fjällkedjor: summor av sinusvågor med hela perioder, så att skarven inte syns
   const ridge = (base, amp, seed) => {
     const y = x => { const a = x / w * Math.PI * 2; return h * base - amp * h * (0.5 + 0.28 * Math.sin(5 * a + seed) + 0.2 * Math.abs(Math.sin(11 * a + seed * 2)) + 0.13 * Math.abs(Math.sin(23 * a + seed * 3)) + 0.05 * Math.sin(61 * a)); };
@@ -79,6 +82,8 @@ const makeDome = (r, order) => { const m = new Mesh(new THREE.CylinderGeometry(r
 const dome = makeDome(140, 0), nextDome = makeDome(139, 1);
 dome.material.map = skyFor('skymning'); nextDome.visible = false;
 
+/* Miljön just nu. Övriga egenskaper hämtas ur CONFIG.miljo. */
+const env = { name: 'vinter', get themes() { return CONFIG.miljo[this.name].themes; }, get start() { return CONFIG.miljo[this.name].start; }, get dust() { return CONFIG.miljo[this.name].dust; }, get ball() { return CONFIG.miljo[this.name].ball; } };
 let theme = 'skymning', fading = 1;
 function setTheme(name) {
   if (name === theme) return;
@@ -112,11 +117,14 @@ const trackTexture = canvasTexture(512, 512, (c, w, h) => {
 });
 trackTexture.wrapS = trackTexture.wrapT = THREE.RepeatWrapping;
 trackTexture.repeat.set(1, 200 / 7.6);
+const jungleTexture = canvasTexture(512, 512, (c, w, h) => paintPath(c, w, h, CONFIG.laneX));
+jungleTexture.wrapS = jungleTexture.wrapT = THREE.RepeatWrapping; jungleTexture.repeat.copy(trackTexture.repeat);
 const road = new Mesh(new THREE.PlaneGeometry(7.6, 200), new THREE.MeshStandardMaterial({ map: trackTexture, roughness: 0.95 }));
 road.rotation.x = -Math.PI / 2; road.position.z = -40; road.receiveShadow = true; scene.add(road);
 
 /* Omgivningen byggs i fem lika långa sektioner som flyttas fram när de har passerat */
-const CHUNK = 40, chunks = [];
+const CHUNK = 40, chunks = [], place = new THREE.Object3D();
+const scatter = (geo, n, fn) => { const im = new THREE.InstancedMesh(geo, matte, n); for (let i = 0; i < n; i++) { fn(place, i); place.updateMatrix(); im.setMatrixAt(i, place.matrix); } im.frustumCulled = false; return im; };
 {
   const pine = build([
     [cyl, '#6b4a35', [0, 0.4, 0], [0, 0, 0], [0.17, 0.9, 0.17]],
@@ -137,16 +145,14 @@ const CHUNK = 40, chunks = [];
     ...windowPart(-1.3, 1.6, 1.92), ...windowPart(1.3, 1.6, 1.92), [box, '#ffffff', [0, 1, 1.92], [0, 0, 0], [0.95, 2, 0.1]], [box, '#2f6d8f', [0, 0.95, 1.95], [0, 0, 0], [0.75, 1.85, 0.12]],
     ...windowPart(2.32, 1.6, 0, Math.PI / 2), ...windowPart(-2.32, 1.6, 0, Math.PI / 2),
   ]);
-  const place = new THREE.Object3D();
-  const scatter = (geo, n, fn) => { const im = new THREE.InstancedMesh(geo, matte, n); for (let i = 0; i < n; i++) { fn(place, i); place.updateMatrix(); im.setMatrixAt(i, place.matrix); } im.frustumCulled = false; return im; };
   for (let i = 0; i < 5; i++) {
-    const g = new Group(), R = Math.random, side = n => (n % 2 ? 1 : -1);
+    const g = new Group(), hold = new Group(), R = Math.random, side = n => (n % 2 ? 1 : -1);
     g.add(scatter(pine, 26, (o, n) => { const s = 0.9 + R() * 0.9; o.position.set(side(n) * (8.5 + R() ** 1.4 * 34), 0, (n / 26) * CHUNK + R() * 2); o.rotation.y = R() * 6; o.scale.set(s, s * (0.9 + R() * 0.35), s); }));
     g.add(scatter(drift, 30, (o, n) => { const s = 0.7 + R() * 0.9; o.position.set(side(n) * (4.9 + R() * 1.1), -0.08, (n / 30) * CHUNK); o.rotation.y = R() * 0.6; o.scale.set(s, s * 0.8, s * 1.2); }));
     g.add(scatter(stick, 8, (o, n) => { o.position.set(side(n) * 4.15, 0, Math.floor(n / 2) * 10 + 2); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }));
     const house = new Mesh(cottage, matte), left = i % 2 ? 1 : -1;
     house.position.set(left * (12.5 + R() * 3), -0.05, 20); house.rotation.y = -left * (0.9 + R() * 0.3); g.add(house);
-    g.position.z = 20 - i * CHUNK; scene.add(g); chunks.push(g);
+    hold.add(g); hold.userData.vinter = g; hold.position.z = 20 - i * CHUNK; scene.add(hold); chunks.push(hold);
   }
 }
 
@@ -172,12 +178,12 @@ function burst(x, y, z, n, colors, power) {
 
 /* Flyttar allt utom figuren mot kameran */
 function moveWorld(dist, dt) {
-  trackTexture.offset.y = (trackTexture.offset.y + dist / 7.6) % 1;
+  const tex = road.material.map; tex.offset.y = (tex.offset.y + dist / 7.6) % 1;
   for (const g of chunks) { g.position.z += dist; if (g.position.z > 60) g.position.z -= CHUNK * chunks.length; }
   const f = flakes.geometry.attributes.position, a = f.array;
   for (let i = 0; i < a.length; i += 3) {
-    a[i + 1] -= dt * (1 + (i % 7) * 0.12); a[i] += Math.sin(a[i + 1] * 1.4 + i) * dt * 0.35; a[i + 2] += dist * 0.45;
-    if (a[i + 1] < 0) a[i + 1] = 13; if (a[i + 2] > 10) a[i + 2] -= 44;
+    a[i + 1] -= dt * (env.name === 'djungel' ? 0.25 * Math.sin(a[i] + i) + 0.05 : 1 + (i % 7) * 0.12); a[i] += Math.sin(a[i + 1] * 1.4 + i) * dt * 0.35; a[i + 2] += dist * 0.45;
+    if (a[i + 1] < 0) a[i + 1] = env.name === 'djungel' ? 5 : 13; if (a[i + 2] > 10) a[i + 2] -= 44;
   }
   f.needsUpdate = true;
   const p = bursts.geometry.attributes.position;
@@ -203,7 +209,7 @@ const kinds = {
     [cyl, '#8a5a3c', [0, 0.38, 0], [0, 0, Math.PI / 2], [0.38, 7.3, 0.38]], ...[-1, 1].flatMap(s => [[cyl, '#e3bd8f', [s * 3.66, 0.38, 0], [0, 0, Math.PI / 2], [0.33, 0.04, 0.33]], [cyl, '#b98a5e', [s * 3.69, 0.38, 0], [0, 0, Math.PI / 2], [0.17, 0.04, 0.17]]]),
     [ball, '#ffffff', [-1.9, 0.7, 0], [0, 0, 0], [1.6, 0.16, 0.3]], [ball, '#ffffff', [1.3, 0.71, 0], [0, 0, 0], [2, 0.18, 0.31]], [cyl, '#7b4f34', [0.1, 0.7, 0.28], [0.8, 0, 0.3], [0.1, 0.55, 0.1]]]) },
   snowballs: { type: 'low', roll: true, geo: build([[ball, '#ffffff'], ...[[0.6, 0.7, 0.3], [-0.5, 0.2, 0.8], [0.1, -0.8, 0.5], [-0.7, -0.4, -0.5], [0.5, 0.1, -0.85], [-0.1, 0.8, -0.55], [0.85, -0.45, 0.1]].map(p => [ball, '#a9cbe4', p.map(v => v * 0.9), [0, 0, 0], [0.24, 0.24, 0.24]])]) },
-  sign: { type: 'high', geo: build([...posts, [cyl, '#7a5238', [0, 3.25, 0], [0, 0, Math.PI / 2], [0.12, 8.3, 0.12]], [ball, '#ffffff', [0, 3.4, 0], [0, 0, 0], [3.6, 0.13, 0.2]], [box, '#7f1520', [0, 1.98, 0], [0, 0, 0], [7, 1.1, 0.16]],
+  sign: { type: 'high', sign: 'vinter', geo: build([...posts, [cyl, '#7a5238', [0, 3.25, 0], [0, 0, Math.PI / 2], [0.12, 8.3, 0.12]], [ball, '#ffffff', [0, 3.4, 0], [0, 0, 0], [3.6, 0.13, 0.2]], [box, '#7f1520', [0, 1.98, 0], [0, 0, 0], [7, 1.1, 0.16]],
     ...[-2.9, 2.9].map(x => [cyl, '#f1e3c8', [x, 2.9, 0], [0, 0, 0], [0.035, 0.8, 0.035]]), [ball, '#ffffff', [0, 2.55, 0], [0, 0, 0], [3.5, 0.1, 0.16]]]) },
   gifts: { type: 'high', geo: build([...posts, [cyl, '#f1e3c8', [0, 3.2, 0], [0, 0, Math.PI / 2], [0.045, 8.1, 0.045]],
     ...[-3, -1.8, -0.6, 0.6, 1.8, 3].flatMap((x, i) => { const y = 1.93 + (i % 2) * 0.12; return [[cyl, '#f1e3c8', [x, (y + 3.2) / 2, 0], [0, 0, 0], [0.03, 3.2 - y, 0.03]], ...giftParts(x, y, 0, 0.94, giftColors[i % 5], i * 0.35)]; })]) },
@@ -215,7 +221,21 @@ const kinds = {
   iceWall: { type: 'block', geo: build([[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]].map(([i, j]) => [box, ['#8cc7e6', '#a7d6ee', '#76b7da'][(i + j * 2) % 3], [-0.5 + i + (j % 2 ? 0.08 : -0.05), 0.42 + j * 0.84, 0], [0, (i - 0.5) * 0.06, 0], [0.96, 0.8, 0.95]])
     .concat([[ball, '#ffffff', [0, 2.56, 0], [0, 0, 0], [1.05, 0.2, 0.55]]])) },
 };
-const byType = t => Object.keys(kinds).filter(k => kinds[k].type === t);
+for (const k of Object.values(kinds)) k.miljo = 'vinter';
+const jungle = makeJungle({ THREE, build, matte, box, ball, blob, cyl, cone });
+for (const [name, k] of Object.entries(jungle.kinds)) kinds[name] = { ...k, miljo: 'djungel' };
+const signs = { vinter: () => signTexture, djungel: () => (signs.map ??= canvasTexture(1024, 160, paintSign)) };
+const byType = t => Object.keys(kinds).filter(k => kinds[k].type === t && kinds[k].miljo === env.name);
+
+/* Byter miljö: mark, bana, omgivning, partiklar och himmel. Djungeln byggs första gången den väljs. */
+function setMiljo(name) {
+  if (!CONFIG.miljo[name] || name === env.name) return;
+  env.name = name; const j = name === 'djungel';
+  chunks.forEach((c, i) => { if (!c.userData[name]) c.add(c.userData[name] = jungle.chunk(i, CHUNK, scatter)); for (const n in c.userData) c.userData[n].visible = n === name; });
+  snowField.material.color.set(j ? '#5d8a41' : '#eaf3fb'); road.material.map = j ? jungleTexture : trackTexture;
+  flakes.material.color.set(j ? '#fff09a' : '#ffffff'); flakes.material.size = j ? 0.1 : 0.13; flakes.geometry.setDrawRange(0, j ? 150 : 420);
+  setTheme(env.start); fading = 0.9999; updateTheme(1);   // direkt, utan att tona
+}
 
 /* Ett förråd per hindersort, så att modeller återanvänds i stället för att skapas nya */
 const pool = {};
@@ -225,11 +245,11 @@ function takeObstacle(kind) {
   const g = new Group(), k = kinds[kind], gate = k.type === 'high', own = gate ? Object.assign(matte.clone(), { transparent: true }) : matte;   // portar tonas bort var för sig
   g.userData.fade = gate ? [own] : [];
   const add = (x, s = 1, y = 0) => { const m = new Mesh(k.geo, own); m.position.set(x, y, 0); m.scale.setScalar(s); m.castShadow = true; g.add(m); };
-  if (kind === 'snowballs') CONFIG.laneX.forEach(x => add(x, 0.6, 0.58)); else add(0);
-  if (kind === 'sign') { const f = new Mesh(new THREE.PlaneGeometry(6.9, 1.02), new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.8, transparent: true })); g.userData.fade.push(f.material); f.position.set(0, 1.98, 0.09); const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -0.09; g.add(f, b); }
+  if (k.roll) CONFIG.laneX.forEach(x => add(x, 0.6, 0.58)); else add(0);
+  if (k.sign) { const f = new Mesh(new THREE.PlaneGeometry(6.9, 1.02), new THREE.MeshStandardMaterial({ map: signs[k.sign](), roughness: 0.8, transparent: true })); g.userData.fade.push(f.material); const depth = k.sign === 'djungel' ? 0.26 : 0.09; f.position.set(0, 1.98, depth); const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -depth; g.add(f, b); }
   g.userData.kind = kind; scene.add(g); return g;
 }
 const setFade = (o, v) => { for (const m of o.userData.fade) m.opacity = v; o.visible = v > 0.02; };
 const giveBack = o => { setFade(o, 1); o.visible = false; pool[o.userData.kind].push(o); };
 
-export { THREE, V3, Color, Matrix4, Mesh, Group, renderer, scene, camera, sun, build, matte, box, ball, blob, cyl, burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack, setFade };
+export { env, setMiljo, THREE, V3, Color, Matrix4, Mesh, Group, renderer, scene, camera, sun, build, matte, box, ball, blob, cyl, burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack, setFade };
