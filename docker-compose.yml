@@ -1,0 +1,30 @@
+services:
+  snospurten:
+    build: .
+    image: snospurten:latest
+    container_name: snospurten
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "${HTTPS_PORT:-443}:8443"
+      - "${HTTP_PORT:-80}:8080"          # skickar bara vidare till https
+    environment:
+      TZ: Europe/Stockholm               # styr när veckans topplista börjar om
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+      TLS_CERT: /secrets/server.crt
+      TLS_KEY: /secrets/server.key
+      HC_PING_URL: ${HC_PING_URL:-}
+    volumes:
+      - ./data:/data
+      - ./secrets/server:/secrets:ro     # rotcertifikatets nyckel monteras aldrig in
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    healthcheck:
+      # Certifikatet är eget, och anropet stannar inne i containern
+      test: ["CMD", "node", "-e", "require('https').get({port:8443,path:'/api/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s

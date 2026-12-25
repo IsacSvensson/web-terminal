@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Snöspurten för föräldrar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/ikon.svg">
+<link rel="stylesheet" href="/css/foralder.css">
+</head>
+<body>
+<header>
+  <div><h1>Snöspurten för föräldrar</h1><p><a href="/">Till spelet</a></p></div>
+  <div class="filter">
+    <label>Spelare <select id="spelare"></select></label>
+    <label>Period <select id="dagar"><option value="7">7 dagar</option><option value="30" selected>30 dagar</option><option value="365">Ett år</option></select></label>
+  </div>
+</header>
+<main>
+  <p class="besked" id="besked" role="status" hidden></p>
+  <div id="innehall" hidden>
+    <dl class="tal" id="tal"></dl>
+
+    <section>
+      <h2>Klarade hinder</h2>
+      <p>Bara rundor med kamera räknas här.</p>
+      <div id="traffar"></div>
+      <h3>Varför det blev en miss</h3>
+      <div class="rulla"><table id="orsaker"></table></div>
+      <p id="rad"></p>
+    </section>
+
+    <section>
+      <h2>Så stora är rörelserna</h2>
+      <p>Varje prick är ett försök. Rörelsen måste nå strecket för att räknas. Måttet är andel av barnets kroppslängd.</p>
+      <div id="prickar"></div>
+    </section>
+
+    <section>
+      <h2>Gränser för rörelserna</h2>
+      <p>Lägre tal gör rörelsen lättare att få godkänd, men ökar risken att smårörelser räknas.</p>
+      <form id="granser" class="falt">
+        <label>Hoppa, % <input type="number" id="gJump" min="3" max="30" step="0.5" required></label>
+        <label>Ducka, % <input type="number" id="gDuck" min="5" max="40" step="0.5" required></label>
+        <label>Steg åt sidan, % <input type="number" id="gLane" min="8" max="50" step="0.5" required></label>
+        <button>Spara gränser</button><button type="button" id="nollstall">Gör övningen igen nästa gång</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Senaste rundorna</h2>
+      <div class="rulla"><table id="rundor"></table></div>
+    </section>
+
+    <section>
+      <h2>Spelaren</h2>
+      <form id="byt" class="falt"><label>Smeknamn <input type="text" id="namn" maxlength="14" required></label><button>Byt namn</button></form>
+      <button class="fara" id="tabort">Ta bort spelaren och alla rundor</button>
+    </section>
+  </div>
+  <section>
+    <h2>Hämta loggen</h2>
+    <p>Filen innehåller alla rundor och mätvärden, men inga smeknamn och inga bilder. Den kan användas för att justera spelet.</p>
+    <a class="knapp" href="/api/export" download>Ladda ned loggen</a>
+  </section>
+</main>
+<div id="tips" role="tooltip" hidden></div>
+<dialog id="dialog"><p id="dialogText"></p><div class="falt"><button id="dialogNej">Avbryt</button><button class="fara" id="dialogJa">Ta bort</button></div></dialog>
+<script type="module" src="/js/foralder.js"></script>
+</body>
+</html>

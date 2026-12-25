@@ -1,0 +1,8 @@
+node_modules/
+public/vendor/
+data/
+.env
+*.sqlite
+snospurten-*.json
+secrets/
+*.zip

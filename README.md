@@ -1,64 +1,119 @@
 # Snöspurten
 
-En brain break i 3D som styrs med kroppen framför webbkameran. Spelaren hoppar, duckar och kliver i sidled, och figuren på banan gör likadant.
+Ett rörelsespel i 3D för hemmabruk. Barnen hoppar, duckar och kliver i sidled framför webbkameran, och figuren på banan gör likadant.
 
-Hela spelet ligger i [`index.html`](index.html). Det finns inget byggsteg. Three.js och MediaPipe hämtas från CDN, så datorn behöver internet vid start.
+- **Fjälltoppen:** tre hjärtan och en ny, svårare nivå var 30:e sekund. Tio klarade hinder i rad ger ett hjärta tillbaka.
+- **Tidsrunda:** jämnt tempo i 60, 90 eller 180 sekunder. Ingen kan förlora.
+- Varje barn har en egen spelare med färger, topplisteplaceringar och gränser som passar just dess hopp.
+- Föräldrasidan på `/foralder` visar statistik och låter dig ändra gränserna.
 
-## Starta
+Kamerabilden tolkas i webbläsaren på datorn ni spelar på. Bilder skickas eller sparas aldrig. Servern sparar smeknamn, poäng och mätvärden om rörelserna.
 
-Öppna `index.html` i Chrome, Edge eller Firefox på en dator med webbkamera. Vissa webbläsare, till exempel Safari, släpper inte fram kameran för lokala filer. Kör då en liten server i mappen och öppna `http://localhost:8000`:
+## Installera på Docker-VM:en
 
-```bash
-python3 -m http.server
+VM:en räcker som den är (2 kärnor, 2 GB). Kroppsspårning och grafik körs på datorn ni spelar på. Containern använde cirka 20 MB minne i test och är begränsad till 256 MB. Bygget behöver internet, men sedan klarar sig spelet utan.
+
+**1. Kopiera koden.** På laptopen, i en klon av repot:
+
+```powershell
+git fetch origin
+git archive --format=zip -o snospurten.zip origin/claude/clever-curie-ns7ugg
+scp snospurten.zip isac@192.168.50.12:/tmp/
 ```
 
-1. Tryck på **Starta med kamera** och godkänn kameran. Första gången laddas ungefär 17 MB.
-2. Ställ dig ungefär två meter bort, så att du syns från huvudet till knäna.
-3. Tryck på **Kalibrera**, eller håll upp båda händerna över huvudet i en sekund. Stå stilla medan spelet räknar ned från 3.
-4. Spela. Rundan tar 60, 90 eller 180 sekunder och ingen åker ut.
-
-| Hinder | Rörelse | Tangent |
-|---|---|---|
-| Stock eller snöbollar | Hoppa | Pil upp, W eller mellanslag |
-| Skylt eller hängande paket | Ducka | Pil ned eller S (håll inne) |
-| Snögubbe, pakettorn eller isvägg | Kliv åt en fri fil | Pil vänster/höger eller A/D |
-
-Esc pausar, C kalibrerar om och M stänger av ljudet. På pekskärm går det att svepa.
-
-Varje undviket hinder ger 10 poäng. Efter 5 i rad ges dubbla poäng och efter 10 i rad tredubbla.
-
-## Så tolkas rörelserna
-
-Kalibreringen mäter axlarnas höjd, spelarens mittpunkt och kroppslängden från axel till ankel. Alla gränser är andelar av kroppslängden, så ett barn och en vuxen behöver göra lika stora rörelser i förhållande till sin egen kropp.
-
-Värdena finns i `CONFIG` överst i skriptet:
-
-| Värde | Standard | Betydelse |
-|---|---|---|
-| `pose.JUMP_ON` | 0.12 | Axlarna 12 % över normalläget räknas som hopp |
-| `pose.DUCK_ON` | 0.15 | Axlarna 15 % under normalläget räknas som duckning |
-| `pose.LANE_EDGE` | 0.25 | Så långt i sidled ligger gränsen till nästa fil |
-| `hit.EARLY`, `hit.LATE` | 0.4 och 0.12 | Tidsmarginal i sekunder runt varje hinder |
-| `tempo` | | Banans fart och tid mellan hindren |
-
-## Om något krånglar
-
-- **Hopp eller duckning missas:** titta på de streckade linjerna i kamerarutan. Axlarna ska passera dem. Kalibrera om, eller sänk `JUMP_ON` eller `DUCK_ON` lite.
-- **Fel person följs:** spelet följer en person i taget. Se till att bara spelaren syns i bilden.
-- **Det hackar:** stäng andra flikar. Spelet sänker själv upplösningen när datorn inte hinner med. Siffran i kamerarutan visar hur många bilder per sekund som tolkas.
-- **Felsökning:** `snospurten` i webbläsarens konsol visar aktuella mätvärden, till exempel `snospurten.reader.rise`.
-
-## Integritet
-
-Kamerabilden tolkas på den egna enheten. Den sparas inte och skickas inte vidare. MediaPipe är låst till version 0.10.35, eftersom biblioteket från version 1.0 skickar användningsdata till Google.
-
-## Egen server
-
-Vill du slippa CDN för kroppsspårningens stora filer kan du lägga dem i mappen `mediapipe/` bredvid `index.html`. Då används de i första hand. Artefakten på claude.ai är uppbyggd så.
-
-- `vision_wasm_internal.wasm` från npm-paketet `@mediapipe/tasks-vision@0.10.35`
-- `pose_landmarker_lite.json`, som är modellfilen `pose_landmarker_lite.task` packad som base64:
+**2. Packa upp och ställ in.** På VM:en:
 
 ```bash
-python3 -c "import base64,json; print(json.dumps({'base64': base64.b64encode(open('pose_landmarker_lite.task','rb').read()).decode()}))" > mediapipe/pose_landmarker_lite.json
+sudo install -d -o isac -g isac /opt/apps/snospurten
+cd /opt/apps/snospurten
+unzip -o /tmp/snospurten.zip
+mkdir -p data                        # måste ägas av uid 1000
+cp -n .env.example .env && chmod 600 .env
+sudo ss -ltnp '( sport = :443 or sport = :80 )'
 ```
+
+Visar sista kommandot att något redan lyssnar, byt `HTTPS_PORT` och `HTTP_PORT` i `.env`, till exempel till 8443 och 8080.
+
+**3. Skapa certifikatet och starta.**
+
+```bash
+bash skapa-certifikat.sh
+docker compose up -d --build
+docker compose ps                    # ska visa "healthy" efter en halv minut
+```
+
+**4. Installera rotcertifikatet** en gång på varje dator ni spelar på. Webbläsare släpper bara fram kameran på sidor med betrodd HTTPS. I PowerShell på Windows:
+
+```powershell
+scp isac@192.168.50.12:/opt/apps/snospurten/secrets/ca/snospurten-rot.crt .
+Import-Certificate -FilePath .\snospurten-rot.crt -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+Svara Ja på frågan och starta om webbläsaren. Certifikatet gäller bara för namnet och IP-adressen i `.env`, så det kan inte användas för andra webbplatser.
+
+**5. Spela.** Öppna <https://192.168.50.12> eller, om namnet går att slå upp hemma, <https://docker.home.arpa>.
+
+Spelet har ingen inloggning. Alla i hemnätet kan spela, öppna föräldrasidan och ta bort spelare. Öppna det därför inte mot internet.
+
+## Drift
+
+| Vad | Hur |
+|---|---|
+| Uppdatera | Steg 1, `unzip -o` och `docker compose up -d --build`. `data/`, `secrets/` och `.env` ligger inte i zipfilen och lämnas orörda. |
+| Loggar | `docker compose logs -f` |
+| Övervakning | Lägg checkens adress i `HC_PING_URL`. Period 5 minuter, grace 10 minuter. Den larmar även om databaskopian misslyckas eller certifikatet snart går ut. |
+| Säkerhetskopia | En databaskopia per dag i `data/backup/`, de sju senaste sparas. Mappen följer med i Proxmox-backupen. |
+| Förnya certifikatet | `bash skapa-certifikat.sh` inom 820 dagar. Det nya börjar gälla inom en timme. Datorerna behöver inte göras om. |
+
+Återställa en kopia:
+
+```bash
+docker compose down
+cp data/backup/snospurten-ÅÅÅÅ-MM-DD.sqlite data/snospurten.sqlite
+docker compose up -d
+```
+
+**Caddy senare:** ta bort `TLS_CERT` och `TLS_KEY` i `docker-compose.yml`, så svarar spelet med vanlig HTTP på port 8080 i containern. Låt Caddy sköta HTTPS framför.
+
+## Spela
+
+1. Välj spelare, läge och *Starta med kamera*. Godkänn kameran.
+2. Ställ dig cirka två meter bort, så att du syns från huvudet till knäna.
+3. Tryck på *Jag är redo*, eller håll upp båda händerna över huvudet i en sekund. Stå still i tre sekunder.
+4. Första gången kommer en övning med två hopp, en duckning och steg åt sidorna. Den ställer in gränserna.
+
+Tangenter: pilar eller WASD, mellanslag hoppar, Esc pausar, C kalibrerar om och M styr ljudet. Rundor utan kamera sparas men räknas inte på topplistan.
+
+| Problem | Prova |
+|---|---|
+| Kameran släpps inte fram | Adressen ska börja med `https://` och sidan ska inte visa någon certifikatvarning. Se steg 4. |
+| Hopp missas | Föräldrasidan visar om de är för små eller för sena. Sänk gränsen eller gör om övningen. |
+| Spelet reagerar sent | Mer ljus i rummet, och stäng andra tunga program. Bilder per sekund syns under kamerabilden. |
+| "Kliv in i bild" | Backa, eller vinkla kameran så att hela överkroppen syns. |
+
+## Förbättra spelet med loggen
+
+Föräldrasidan har en knapp som laddar ned loggen: varje runda, varje hinder och hur kroppen rörde sig runt missarna. Smeknamn och bilder är inte med. Lägg inte filen i git.
+
+## Utveckling
+
+Kräver Node 24.
+
+```bash
+npm ci && npm run vendor             # hämtar bibliotek och posemodell till public/vendor
+npm start                            # http://localhost:8080, kameran fungerar på localhost
+npm test                             # regler, rörelsetolkning och server
+node test/webb/fjall.mjs             # hela spelet i webbläsare, kräver Playwright
+node test/webb/ovrigt.mjs
+```
+
+| Fil | Innehåll |
+|---|---|
+| `public/js/config.js` | Alla värden som är tänkta att justeras |
+| `public/js/reader.js` | Rörelsetolkning, kalibrering och övning |
+| `public/js/rules.js`, `game.js` | Svårighetskurva, hinder, poäng och hjärtan |
+| `public/js/recorder.js` | Loggen per hinder |
+| `public/js/world.js`, `avatar.js` | 3D-världen och figuren |
+| `server/` | Webbserver, API och SQLite |
+
+`@mediapipe/tasks-vision` är låst till 0.10.35, eftersom version 1.0 och senare skickar användningsdata till Google.
