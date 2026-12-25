@@ -67,19 +67,20 @@ export function updateAvatar(dt, p) {
     let th = 0.72 * sn + 0.18, kn = 0.25 + 1.0 * Math.max(0, Math.cos(ph)), ua = -0.65 * sn, el = 1.35, out = 0.2;
     th = mix(th, side === 'L' ? 1.0 : 0.35, air); kn = mix(kn, side === 'L' ? 1.5 : 1.1, air); ua = mix(ua, 2.5, air); el = mix(el, 0.2, air); out = mix(out, 0.55, air);
     th = mix(th, 1.32, duck); kn = mix(kn, 2.05, duck); ua = mix(ua, 0.75, duck); el = mix(el, 1.1, duck);
-    const base = { ['thigh' + side]: [th, sgn * 0.05], ['shin' + side]: [th - kn, 0], ['uarm' + side]: [ua, sgn * out], ['farm' + side]: [ua + el, sgn * -0.08] };
+    const fly = p.fly ?? 0; let fo = sgn * -0.08; th = mix(th, -0.2, fly); kn = mix(kn, 0.25, fly); ua = mix(ua, 0.2, fly); el = mix(el, 0, fly); out = mix(out, 5, fly); fo = mix(fo, sgn * 5, fly);
+    const base = { ['thigh' + side]: [th, sgn * 0.05], ['shin' + side]: [th - kn, 0], ['uarm' + side]: [ua, sgn * out], ['farm' + side]: [ua + el, fo] };
     // Benen följer spelaren först när hen faktiskt lyfter eller flyttar benet, annars springer de
     const thighDir = pose.limbs['thigh' + side];
     const lift = live && thighDir ? smooth(0.3, 0.65, Math.acos(clamp(-thighDir.y, -1, 1))) * (1 - 0.8 * duck) : 0;
     for (const n in base) {
       const target = swing(...base[n]), real = live ? pose.limbs[n] : null, isLeg = n[0] === 't' || n[0] === 's';
-      s.weights[n] += ((real ? (isLeg ? lift : 1) : 0) - s.weights[n]) * damp(8, dt);
+      s.weights[n] += ((real ? (isLeg ? lift : 1) * (1 - fly) : 0) - s.weights[n]) * damp(8, dt);
       if (real) target.lerp(real, s.weights[n]);
       s.dirs[n].lerp(target, k).normalize();
     }
   }
-  const lean = mix(0.14, 0.75, duck) - 0.1 * air;
-  tmp.set(0, Math.cos(lean), -Math.sin(lean)); if (live && pose.torso) tmp.lerp(pose.torso, 0.75 - 0.35 * duck);
+  const lean = mix(mix(0.14, 0.75, duck) - 0.1 * air, 0.85, p.fly ?? 0);
+  tmp.set(0, Math.cos(lean), -Math.sin(lean)); if (live && pose.torso) tmp.lerp(pose.torso, (0.75 - 0.35 * duck) * (1 - (p.fly ?? 0)));
   s.torso.lerp(tmp, k).normalize();
   s.shoulders.lerp(live && pose.shoulders ? pose.shoulders : tmp.set(1, 0, 0.13 * Math.sin(s.phase)), k).normalize();
   s.head.lerp(live && pose.head ? pose.head : tmp.set(1, 0, 0), damp(12, dt)).normalize();

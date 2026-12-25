@@ -222,12 +222,14 @@ const pool = {};
 function takeObstacle(kind) {
   const free = (pool[kind] ??= []).pop();
   if (free) { free.visible = true; return free; }
-  const g = new Group(), k = kinds[kind];
-  const add = (x, s = 1, y = 0) => { const m = new Mesh(k.geo, matte); m.position.set(x, y, 0); m.scale.setScalar(s); m.castShadow = true; g.add(m); };
+  const g = new Group(), k = kinds[kind], gate = k.type === 'high', own = gate ? Object.assign(matte.clone(), { transparent: true }) : matte;   // portar tonas bort var för sig
+  g.userData.fade = gate ? [own] : [];
+  const add = (x, s = 1, y = 0) => { const m = new Mesh(k.geo, own); m.position.set(x, y, 0); m.scale.setScalar(s); m.castShadow = true; g.add(m); };
   if (kind === 'snowballs') CONFIG.laneX.forEach(x => add(x, 0.6, 0.58)); else add(0);
-  if (kind === 'sign') { const f = new Mesh(new THREE.PlaneGeometry(6.9, 1.02), new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.8 })); f.position.set(0, 1.98, 0.09); const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -0.09; g.add(f, b); }
+  if (kind === 'sign') { const f = new Mesh(new THREE.PlaneGeometry(6.9, 1.02), new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.8, transparent: true })); g.userData.fade.push(f.material); f.position.set(0, 1.98, 0.09); const b = f.clone(); b.rotation.y = Math.PI; b.position.z = -0.09; g.add(f, b); }
   g.userData.kind = kind; scene.add(g); return g;
 }
-const giveBack = o => { o.visible = false; pool[o.userData.kind].push(o); };
+const setFade = (o, v) => { for (const m of o.userData.fade) m.opacity = v; o.visible = v > 0.02; };
+const giveBack = o => { setFade(o, 1); o.visible = false; pool[o.userData.kind].push(o); };
 
-export { THREE, V3, Color, Matrix4, Mesh, Group, renderer, scene, camera, sun, build, matte, box, ball, blob, cyl, burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack };
+export { THREE, V3, Color, Matrix4, Mesh, Group, renderer, scene, camera, sun, build, matte, box, ball, blob, cyl, burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack, setFade };

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../public/js/config.js';
-import { measure, PoseReader, StandStill, Practice } from '../public/js/reader.js';
-import { modeFrom, Planner } from '../public/js/rules.js';
+import { measure, PoseReader, PowerReader, StandStill, Practice } from '../public/js/reader.js';
+import { modeFrom, Planner, freeLane } from '../public/js/rules.js';
 import { Recorder } from '../public/js/recorder.js';
 
 /* En påhittad kropp. up = hur högt kroppen är (i kroppslängder), down = hur djup duckningen är */
@@ -80,4 +80,28 @@ test('loggen förklarar varför ett hinder missades', () => {
   assert.equal(make('high', bump(0.3, -0.25)).why, 'sen'); assert.equal(make('block', () => ({}), false, [1]).why, 'ingen'); assert.equal(make('block', t => ({ lane: t > 0.2 ? 2 : 1 }), false, [1]).why, 'sen');
   const good = make('low', bump(-0.1, 0.2), true); assert.equal(good.why, null); assert.equal(good.curve, null); assert.ok(Math.abs(good.actionMs + 100) < 40);
   assert.ok(JSON.stringify(make('low', bump(0.3, 0.2)).curve).length < 1200);
+});
+
+test('banan drar inte åt något håll', () => {
+  for (const key of ['fjall', 'tid-90-lagom', 'tid-90-snabbt']) { const m = modeFrom(key), p = new Planner(), n = [0, 0, 0]; let lane = 1, total = 0;
+    for (let i = 0; i < 30000; i++) { const r = p.next(m.at(i % 400)); if (r.type === 'block') { if (r.blocked.includes(lane)) lane = freeLane(r.blocked, lane, r.prefer); n[lane]++; total++; } if (r.star && !r.star.side) lane = r.star.lane; }
+    const share = n.map(v => v / total); console.log(`   ${key}: vänster ${Math.round(share[0] * 100)} %, höger ${Math.round(share[2] * 100)} %`); assert.ok(Math.abs(share[0] - share[2]) < 0.03); assert.ok(share[2] > 0.2); }
+});
+test('nästa hinder går att klara i ett steg, med eller utan stjärnorna', () => {
+  for (const key of ['fjall', 'tid-90-lugnt']) { const m = modeFrom(key), p = new Planner(); let stars = 0, hands = 0;
+    for (let i = 0; i < 20000; i++) { const from = [...p.maybe], forced = p.force, r = p.next(m.at(i % 500)); const free = [0, 1, 2].filter(l => !r.blocked.includes(l)); for (const l of from) assert.ok(free.some(f => Math.abs(f - l) <= 1), `${from} ${r.blocked}`);
+      if (r.star) { r.star.side ? hands++ : stars++; if (r.star.side) assert.ok(r.gapAfter >= 2); assert.equal(p.force, null); } } assert.ok(stars > 1000 && hands > 200); }
+});
+/* Kropp med armar och knän */
+function figure({ scale = 1, arms = 'ner', knee = 0, up = 0, down = 0 } = {}) {
+  const H = 0.55 * scale, a = 4 / 3, r = () => (Math.random() - 0.5) * 0.008 * H, p = (dx, y) => ({ x: 0.5 + dx * H / a + r(), y: 0.35 + (y - up) * H + r(), visibility: 0.95 }), d = down, l = Array.from({ length: 33 }, () => p(0, -0.2 + d));
+  const w = { ner: [0.2, 0.4], flyga: [0.45, 0.02], skold: [0.07, -0.27], uppe: [0.18, -0.45], vh: null }[arms], hip = 0.38 + d * 0.75;
+  Object.assign(l, { 7: p(0.06, -0.22 + d), 8: p(-0.06, -0.22 + d), 11: p(0.13, d), 12: p(-0.13, d), 15: w ? p(w[0], w[1] + d) : p(0.2, -0.4), 16: w ? p(-w[0], w[1] + d) : p(-0.2, 0.4), 23: p(0.08, hip), 24: p(-0.08, hip), 25: p(0.08, 0.68 + d * 0.3 - (knee < 0 ? 0.2 : 0)), 26: p(-0.08, 0.68 + d * 0.3 - (knee > 0 ? 0.2 : 0)), 27: p(0.08, 1), 28: p(-0.08, 1) });
+  return measure(l, a);
+}
+for (const scale of [1, 0.5]) test(`superkrafter känns igen, kroppsstorlek ${scale}`, () => {
+  const go = (fn, sec = 2) => { const r = new PowerReader(); for (let t = 0; t < sec; t += 1 / 30) { const f = r.update(figure({ scale, ...fn(t) }), 1 / 30); if (f) return f; } return null; };
+  assert.equal(go(() => ({ arms: 'flyga' })), 'flyga'); assert.equal(go(() => ({ arms: 'skold' })), 'skold'); assert.equal(go(t => ({ knee: Math.sin(t * 9) > 0.2 ? 1 : Math.sin(t * 9) < -0.2 ? -1 : 0 })), 'snoboll');
+  assert.equal(go(() => ({})), null); assert.equal(go(() => ({ arms: 'uppe' })), null); assert.equal(go(() => ({ arms: 'vh' })), null); assert.equal(go(t => ({ down: t < 1 ? 0.3 : 0 })), null); assert.equal(go(t => ({ up: Math.max(0, 0.2 * Math.sin(t * 6)) })), null);
+  assert.equal(go(t => ({ arms: t % 0.8 < 0.4 ? 'flyga' : 'ner' })), null, 'kort svep med armarna'); assert.deepEqual(figure({ scale, arms: 'vh' }).hands, [true, false]); assert.deepEqual(figure({ scale }).hands, [false, false]);
 });

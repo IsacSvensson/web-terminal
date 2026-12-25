@@ -1,6 +1,6 @@
 /* Webbkameran och MediaPipe. Bilden tolkas här i webbläsaren och lämnar aldrig datorn. */
 import { CONFIG } from './config.js';
-import { $, clamp, mix } from './util.js';
+import { $, clamp, mix, store } from './util.js';
 import { PoseReader, measure } from './reader.js';
 
 export const video = $('video'), pipCanvas = $('kamera'), pip = pipCanvas.getContext('2d');
@@ -68,8 +68,10 @@ export async function openCamera() {
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error('Den här webbläsaren släpper inte fram kameran. Kontrollera att adressen börjar med https:// och att certifikatet är installerat på datorn.');
   try {
-    tracker.stream = await navigator.mediaDevices.getUserMedia({
-      audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' } });
+    const size = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, chosen = store.get('kameraId');
+    const open = extra => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...extra } });
+    // Är den valda kameran urkopplad används standardkameran
+    tracker.stream = chosen ? await open({ deviceId: { exact: chosen } }).catch(e => { if (['OverconstrainedError', 'NotFoundError'].includes(e.name)) return open({ facingMode: 'user' }); throw e; }) : await open({ facingMode: 'user' });
   } catch (e) {
     const text = {
       NotAllowedError: 'Kameran är inte tillåten. Godkänn kameran för sidan i webbläsarens adressfält och försök igen, eller spela utan kamera.',
@@ -153,3 +155,9 @@ function drawPip(lm) {
   $('lageText').textContent = lm && reader.base ? `${['Vänster', 'Mitten', 'Höger'][reader.lane]}, ${pose.toLowerCase()}` : pose;
   $('lageFps').textContent = `${Math.round(tracker.fps)} b/s`;
 }
+
+/* Alla kameror. Namnen syns först när en kamera är godkänd. */
+export async function listCameras() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); } catch { return []; }
+}
+export const currentCamera = () => tracker.stream?.getVideoTracks()[0]?.getSettings?.().deviceId;

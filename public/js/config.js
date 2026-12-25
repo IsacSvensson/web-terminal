@@ -1,6 +1,6 @@
 /* Alla värden som är tänkta att justeras. Tider i sekunder, avstånd i meter. */
 export const CONFIG = {
-  version: '2.0.0',
+  version: '2.1.0',
   laneX: [-2.4, 0, 2.4],               // banans tre filer: Vänster, Mitten, Höger
   viewDistance: 105,                   // så långt fram ställs hindren ut
   points: 10,
@@ -18,6 +18,12 @@ export const CONFIG = {
     comboFrom: 3, combo: { start: 0, step: 0.1, limit: 0.4 }, comboGap: { start: 1.6, step: -0.06, limit: 1.15 },
     themes: ['dag', 'skymning', 'natt', 'norrsken'],
   },
+
+  // Stjärnor laddar superkraften. De ligger mellan hindren när det finns tid att ta dem.
+  stars: { chance: 0.7, moveFrom: 2.2, handFrom: 2.0, handShare: 0.35, points: 2, handPoints: 10, handEnergy: 3, full: 15 },
+  // Superkrafter. time = sekunder, hold = så länge ställningen ska hållas
+  powers: { hold: 0.6, steps: 4, stepWindow: 2.2, flyga: { time: 5 }, snoboll: { time: 5 }, skold: { time: 15 } },
+  countIn: 3,                          // nedräkning efter paus, omkalibrering och "Kliv in i bild"
 
   // Rörelsetolkning. Alla mått är andelar av kroppslängden (axel till ankel).
   pose: {

@@ -3,6 +3,7 @@
 Ett rörelsespel i 3D för hemmabruk. Barnen hoppar, duckar och kliver i sidled framför webbkameran, och figuren på banan gör likadant.
 
 - **Fjälltoppen:** tre hjärtan och en ny, svårare nivå var 30:e sekund. Tio klarade hinder i rad ger ett hjärta tillbaka.
+- **Stjärnor och superkrafter:** stjärnorna laddar superkraften, som startas med en rörelse.
 - **Tidsrunda:** jämnt tempo i 60, 90 eller 180 sekunder. Ingen kan förlora.
 - Varje barn har en egen spelare med färger, topplisteplaceringar och gränser som passar just dess hopp.
 - Föräldrasidan på `/foralder` visar statistik och låter dig ändra gränserna.
@@ -17,7 +18,7 @@ VM:en räcker som den är (2 kärnor, 2 GB). Kroppsspårning och grafik körs p�
 
 ```powershell
 git fetch origin
-git archive --format=zip -o snospurten.zip origin/claude/clever-curie-ns7ugg
+git archive --format=zip -o snospurten.zip origin/main
 scp snospurten.zip isac@192.168.50.12:/tmp/
 ```
 
@@ -82,7 +83,19 @@ docker compose up -d
 3. Tryck på *Jag är redo*, eller håll upp båda händerna över huvudet i en sekund. Stå still i tre sekunder.
 4. Första gången kommer en övning med två hopp, en duckning och steg åt sidorna. Den ställer in gränserna.
 
-Tangenter: pilar eller WASD, mellanslag hoppar, Esc pausar, C kalibrerar om och M styr ljudet. Rundor utan kamera sparas men räknas inte på topplistan.
+**Stjärnor.** Små stjärnor tas genom att stå i rätt fil. De stora sitter högt och tas med handen på samma sida. När mätaren är full visas *Superkraft!* och barnet väljer genom att göra rörelsen:
+
+| Superkraft | Rörelse | Vad händer |
+|---|---|---|
+| Flyg | Armarna rakt ut i cirka en halv sekund | Figuren flyger över hindren i minst 5 sekunder |
+| Jättesnöboll | Spring på stället med höga knän, fyra steg | En snöboll krossar hindren i minst 5 sekunder. Knäna måste synas i bild. |
+| Sköld | Händerna på huvudet i cirka en halv sekund | Nästa krock inom 15 sekunder kostar varken hjärta eller svit |
+
+**Turas om.** Välj flera spelare i menyn. Efter varje runda håller nästa barn upp händerna, och kameran ställs in på nytt av sig själv.
+
+**Ljud.** Varje rörelse har ett eget ljud. Finns en svensk röst installerad på datorn läses rörelserna också upp. Röster som skickar text till internet används inte.
+
+Tangenter: pilar eller WASD, mellanslag hoppar, 1–3 startar superkrafterna, Esc pausar, C kalibrerar om och M styr ljudet. Rundor utan kamera sparas men räknas inte på topplistan.
 
 | Problem | Prova |
 |---|---|
@@ -105,6 +118,8 @@ npm start                            # http://localhost:8080, kameran fungerar p
 npm test                             # regler, rörelsetolkning och server
 node test/webb/fjall.mjs             # hela spelet i webbläsare, kräver Playwright
 node test/webb/ovrigt.mjs
+node test/webb/kraft.mjs
+node test/webb/kamera.mjs
 ```
 
 | Fil | Innehåll |
@@ -113,7 +128,7 @@ node test/webb/ovrigt.mjs
 | `public/js/reader.js` | Rörelsetolkning, kalibrering och övning |
 | `public/js/rules.js`, `game.js` | Svårighetskurva, hinder, poäng och hjärtan |
 | `public/js/recorder.js` | Loggen per hinder |
-| `public/js/world.js`, `avatar.js` | 3D-världen och figuren |
+| `public/js/world.js`, `avatar.js`, `krafter.js` | 3D-världen, figuren, stjärnor och superkrafter |
 | `server/` | Webbserver, API och SQLite |
 
 `@mediapipe/tasks-vision` är låst till 0.10.35, eftersom version 1.0 och senare skickar användningsdata till Google.

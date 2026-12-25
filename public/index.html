@@ -20,12 +20,26 @@
   <symbol id="i-sida" viewBox="0 0 48 48"><circle cx="24" cy="10" r="4.5"/><path d="M24 17v13M24 30l-5 13M24 30l5 13M24 21l-5 6M24 21l5 6M11 15l-8 8 8 8M37 15l8 8-8 8"/></symbol>
   <symbol id="i-bra" viewBox="0 0 48 48"><path d="M8 25l11 11 21-24"/></symbol>
   <symbol id="i-mitten" viewBox="0 0 48 48"><path d="M24 6v24M14 21l10 10 10-10M10 42h28"/></symbol>
+  <symbol id="i-flyga" viewBox="0 0 48 48"><circle cx="24" cy="10" r="4.5"/><path d="M3 20h42M24 17v14M24 31l-5 13M24 31l5 13"/></symbol>
+  <symbol id="i-snoboll" viewBox="0 0 48 48"><circle cx="24" cy="8" r="4.5"/><path d="M24 15v14M24 29l9-1 0 9M24 29l-4 15M24 18l-8 6 5 5M24 18l8 4 4-7"/></symbol>
+  <symbol id="i-skold" viewBox="0 0 48 48"><circle cx="24" cy="14" r="5"/><path d="M24 21v12M24 33l-5 12M24 33l5 12M24 22L11 16 20 7M24 22l13-6-9-9"/></symbol>
+  <symbol id="i-handV" viewBox="0 0 48 48"><circle cx="28" cy="16" r="4.5"/><path d="M28 23v11M28 34l-5 11M28 34l5 11M28 24L15 6M28 24l9 9M8 4l2 4M20 2l-1 4"/></symbol>
+  <symbol id="i-handH" viewBox="0 0 48 48"><circle cx="20" cy="16" r="4.5"/><path d="M20 23v11M20 34l-5 11M20 34l5 11M20 24L33 6M20 24l-9 9M40 4l-2 4M28 2l1 4"/></symbol>
+  <symbol id="i-stjarna" viewBox="0 0 48 48"><path d="M24 4l6 14 15 1-12 10 4 15-13-8-13 8 4-15L3 19l15-1z"/></symbol>
   <symbol id="i-hjarta" viewBox="0 0 48 48"><path d="M24 42C8 30 5 22 5 16A10 10 0 0 1 24 12a10 10 0 0 1 19 4c0 6-3 14-19 26z"/></symbol>
 </svg>
 
 <!-- HUD -->
 <div id="hud">
-  <div id="poangruta"><span id="poang">0</span><span id="svit"></span><div id="hjartan" role="img" hidden></div></div>
+  <div id="poangruta"><span id="poang">0</span><span id="svit"></span><div id="hjartan" role="img" hidden></div>
+    <div id="energi" role="img" aria-label="Superkraft"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-stjarna"/></svg><span><i></i></span></div></div>
+  <!-- Visas när superkraften är laddad. Välj genom att göra rörelsen. -->
+  <div id="kraft" hidden><strong>Superkraft!</strong>
+    <div data-kraft="flyga"><svg class="ikon" aria-hidden="true"><use href="#i-flyga"/></svg><span><b>Flyg</b>Armarna rakt ut</span></div>
+    <div data-kraft="snoboll"><svg class="ikon" aria-hidden="true"><use href="#i-snoboll"/></svg><span><b>Jättesnöboll</b>Spring på stället</span></div>
+    <div data-kraft="skold"><svg class="ikon" aria-hidden="true"><use href="#i-skold"/></svg><span><b>Sköld</b>Händerna på huvudet</span></div>
+  </div>
+  <div id="aktiv" hidden><span></span><div><i></i></div></div>
   <div id="niva" hidden></div>
   <div id="tid" role="img" aria-label="Tid kvar"><i></i></div>
   <div id="signal" hidden><div><svg class="ikon" aria-hidden="true"><use href="#i-hoppa"/></svg></div><span></span></div>
@@ -71,11 +85,13 @@
     <fieldset><legend>Tid i sekunder</legend><div class="seg"><label><input type="radio" name="tid" value="60"><span>60</span></label><label><input type="radio" name="tid" value="90" checked><span>90</span></label><label><input type="radio" name="tid" value="180"><span>180</span></label></div></fieldset>
     <fieldset><legend>Tempo</legend><div class="seg"><label><input type="radio" name="tempo" value="lugnt"><span>Lugnt</span></label><label><input type="radio" name="tempo" value="lagom" checked><span>Lagom</span></label><label><input type="radio" name="tempo" value="snabbt"><span>Snabbt</span></label></div></fieldset>
   </div>
+  <fieldset id="turas" hidden><legend>Turas om</legend><div class="turval" id="turval"></div></fieldset>
   <p class="fel" id="menyFel" role="alert" hidden></p>
   <div class="rad">
     <button class="stor" id="startKamera">Starta med kamera</button>
     <div class="tva"><button id="visaLista">Topplista</button><button id="startTangent">Utan kamera</button></div>
   </div>
+  <label class="kryss" id="rostRad" hidden><input type="checkbox" id="rost"> Läs upp rörelserna</label>
   <button class="lank" id="ovaIgen" style="background:none;min-height:0" hidden>Gör om hopp- och duckövningen</button>
 </section>
 
@@ -101,11 +117,12 @@
 <section class="panel" id="kalPanel" data-panel="kalibrering" hidden>
   <h2 id="kalRubrik">Ställ dig framför kameran</h2>
   <div id="kalPlats"></div>
-  <p id="kalStatus" role="status">Letar efter dig …</p>
+  <div id="kalRad"><svg class="ikon" id="kalIkon" aria-hidden="true" hidden><use href="#i-hoppa"/></svg><p id="kalStatus" role="status">Letar efter dig …</p></div>
   <div class="stapel" id="ovStapel" hidden><i></i></div>
   <div class="rad">
     <button class="stor" id="kalibrera">Jag är redo</button>
     <button id="hoppaOver" hidden>Hoppa över övningen</button>
+    <label id="kameraRad" hidden>Kamera <select id="kameraVal"></select></label>
     <button id="kalTillbaka">Till menyn</button>
   </div>
   <p class="liten" id="kalTips">Stå ungefär två meter bort så att du syns från huvudet till knäna. Du kan också starta genom att hålla upp båda händerna över huvudet.</p>
