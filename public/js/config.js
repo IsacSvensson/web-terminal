@@ -1,6 +1,6 @@
 /* Alla värden som är tänkta att justeras. Tider i sekunder, avstånd i meter. */
 export const CONFIG = {
-  version: '2.1.0',
+  version: '2.2.0',
   laneX: [-2.4, 0, 2.4],               // banans tre filer: Vänster, Mitten, Höger
   viewDistance: 105,                   // så långt fram ställs hindren ut
   points: 10,
@@ -22,7 +22,10 @@ export const CONFIG = {
   // Stjärnor laddar superkraften. De ligger mellan hindren när det finns tid att ta dem.
   stars: { chance: 0.7, moveFrom: 2.2, handFrom: 2.0, handShare: 0.35, points: 2, handPoints: 10, handEnergy: 3, full: 15 },
   // Superkrafter. time = sekunder, hold = så länge ställningen ska hållas
-  powers: { hold: 0.6, steps: 4, stepWindow: 2.2, flyga: { time: 5 }, snoboll: { time: 5 }, skold: { time: 15 } },
+  powers: { hold: 0.6, steps: 4, stepWindow: 2.2, flyga: { time: 5 }, snoboll: { time: 5 }, aka: {} },
+  // Färdmedel: farten ökar hela tiden tills man kör in i ett hinder. accel = m/s varje sekund, vanligt är 0,03.
+  // Hindren kommer tätare, men aldrig tätare än minGap och minCombo sekunder, så att man alltid hinner.
+  ride: { kinds: ['skateboard', 'hoverboard', 'kickbike', 'cykel', 'inlines'], accel: 0.15, maxSpeed: 24, minGap: 1.45, minCombo: 1.15 },
   countIn: 3,                          // nedräkning efter paus, omkalibrering och "Kliv in i bild"
 
   // Rörelsetolkning. Alla mått är andelar av kroppslängden (axel till ankel).

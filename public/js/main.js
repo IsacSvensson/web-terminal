@@ -270,14 +270,16 @@ on.end = endRound;
 on.clear = points => { floatText('+' + points); if (game.streak === 5 || game.streak === 10) { sound.streak(); flashText(game.streak === 5 ? 'Dubbla poäng!' : 'Tredubbla poäng!'); } };
 on.crash = () => { floatText('Oj!', 'krock'); if (!calmMotion.matches) $('blixt').animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); };
 on.level = level => { $('niva').textContent = 'Nivå ' + level; flashText('Nivå ' + level); };
-const POWERS = { flyga: 'Flyg!', snoboll: 'Jättesnöboll!', skold: 'Sköld!' };
+const POWERS = { flyga: 'Flyg!', snoboll: 'Jättesnöboll!' }, RIDE_NAMES = { skateboard: 'Skateboard', hoverboard: 'Hoverboard', kickbike: 'Kickbike', cykel: 'Cykel', inlines: 'Inlines' };
 on.star = s => { if (s.side) floatText('+' + CONFIG.stars.handPoints, 'stjarna'); };
 on.ready = () => { powers.reset(); flashText('Superkraft!'); };
 on.power = name => { if (name) { flashText(POWERS[name]); $('aktiv').firstElementChild.textContent = POWERS[name].replace('!', ''); } };
-on.shield = () => floatText('Skölden höll!');
+on.ride = name => { if (name) { flashText(RIDE_NAMES[name] + '!'); $('fard').firstElementChild.textContent = RIDE_NAMES[name]; } else floatText('Hoppsan!', 'krock'); };
 function updatePower() {
   const ready = powerReady() && !game.waiting, w = game.power; if ($('kraft').hidden === ready) show('kraft', ready); if ($('aktiv').hidden === !!w) show('aktiv', !!w);
   if (ready) { const p = powers.progress; document.querySelectorAll('[data-kraft]').forEach(d => d.style.setProperty('--hold', p?.name === d.dataset.kraft ? p.value.toFixed(2) : 0)); }
+  const ride = game.ride; if ($('fard').hidden === !!ride) { show('fard', !!ride); document.querySelector('[data-kraft=aka]').hidden = !!ride; }
+  if (ride) { const kmh = Math.round(game.speed * 3.6) + ' km/h', b = $('fard').lastElementChild; if (b.textContent !== kmh) b.textContent = kmh; }
   if (w) $('aktiv').querySelector('i').style.transform = `scaleX(${clamp(1 - w.t / w.time, 0, 1)})`;
 }
 on.heart = () => floatText('Ett hjärta!');
@@ -343,7 +345,7 @@ addEventListener('keydown', e => {
   if (act) { e.preventDefault(); if (!e.repeat) act(); }
 });
 // 1, 2 och 3 startar superkrafterna när man spelar utan kamera
-addEventListener('keydown', e => { const name = { 1: 'flyga', 2: 'snoboll', 3: 'skold' }[e.key]; if (name && ui.mode === 'spel' && counting <= 0) usePower(name); });
+addEventListener('keydown', e => { const name = { 1: 'flyga', 2: 'snoboll', 3: 'aka' }[e.key]; if (name && ui.mode === 'spel' && counting <= 0) usePower(name); });
 addEventListener('keyup', e => { if (['arrowdown', 's'].includes(e.key.toLowerCase())) player.duckKey = false; });
 addEventListener('blur', () => { player.duckKey = false; });
 let swipe = null;
@@ -360,6 +362,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 /* ---------- Kameran i 3D-världen ---------- */
 const view = { pos: V3(-5.4, 1.9, -5.2), look: V3(0, 1.15, 0), sx: 0, sy: 0, ratio: Math.min(devicePixelRatio || 1, 1.75), w: 0, h: 0 }, aim = V3();
+let fovExtra = 0;
 function updateCamera(dt) {
   const w = innerWidth, h = innerHeight, narrow = w <= 760, playing = ui.mode === 'spel' || ui.mode === 'paus' || (ui.mode === 'kalibrering' && calibration.resume), demo = ui.mode === 'kalibrering' && !!calibration.practice;
   if (w !== view.w || h !== view.h) { view.w = w; view.h = h; renderer.setPixelRatio(view.ratio); renderer.setSize(w, h, false); }
@@ -370,7 +373,7 @@ function updateCamera(dt) {
   view.sx += ((playing || narrow ? 0 : 0.19) - view.sx) * k; view.sy += ((playing || !narrow ? 0 : 0.27) - view.sy) * k;
   camera.position.copy(view.pos); camera.position.y += player.fly * 2.2;   // följer med upp när figuren flyger
   if (game.shake > 0 && !calmMotion.matches) { const a = game.shake ** 2 * 0.22; camera.position.x += (Math.random() - 0.5) * a * 2; camera.position.y += (Math.random() - 0.5) * a * 2; }
-  camera.lookAt(view.look.x, view.look.y + player.fly * 1.6, view.look.z); camera.aspect = aspect; camera.fov = aspect < 1 ? 66 : 55;
+  camera.lookAt(view.look.x, view.look.y + player.fly * 1.6, view.look.z); camera.aspect = aspect; camera.fov = (aspect < 1 ? 66 : 55) + fovExtra; fovExtra += ((calmMotion.matches ? 0 : Math.min(10, game.ride?.boost ?? 0)) - fovExtra) * k;   // vidare bild ger fartkänsla
   camera.setViewOffset(w, h, -view.sx * w, view.sy * h, w, h);   // uppdaterar även projektionen
 }
 /* Sänker upplösningen, och till sist skuggorna, om datorn inte hinner med */

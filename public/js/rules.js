@@ -65,3 +65,12 @@ export function freeLane(blocked, lane, prefer = 0, also = lane) {
   const cost = l => Math.abs(l - lane) + Math.abs(l - also) + (l === prefer ? 0 : 0.1);
   return [0, 1, 2].filter(l => !blocked.includes(l)).sort((a, b) => cost(a) - cost(b))[0];
 }
+
+/* Extra fart på ett färdmedel. Den växer med tiden, men den totala farten stannar vid maxSpeed. */
+export const rideBoost = (boost, base, seconds) => Math.max(0, Math.min(CONFIG.ride.maxSpeed - base, boost + CONFIG.ride.accel * seconds));
+/* Svårigheten med extra fart: samma avstånd mellan hindren, alltså kortare tid, ner till minsta tillåtna */
+export function withRide(d, boost) {
+  if (boost <= 0) return d;
+  const c = CONFIG.ride, speed = d.speed + boost, k = d.speed / speed;
+  return { ...d, speed, gap: Math.max(Math.min(d.gap, c.minGap), d.gap * k), comboGap: Math.max(Math.min(d.comboGap, c.minCombo), d.comboGap * k) };
+}

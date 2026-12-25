@@ -1,7 +1,7 @@
 /* Spelets gång: figurens fysik, hinder, poäng, hjärtan och nivåer. Ritar inget gränssnitt självt. */
 import { CONFIG } from './config.js';
 import { clamp, damp, pick, smooth } from './util.js';
-import { modeFrom, Planner, freeLane } from './rules.js';
+import { modeFrom, Planner, freeLane, withRide, rideBoost } from './rules.js';
 import { Recorder } from './recorder.js';
 import { sound } from './sound.js';
 import { burst, moveWorld, setTheme, updateTheme, kinds, byType, takeObstacle, giveBack, setFade } from './world.js';
@@ -10,9 +10,9 @@ import { takeStar, giveStar, drawPowers, BALL_Z } from './krafter.js';
 
 export const player = { lane: 1, x: 0, vx: 0, airT: -1, y: 0, duck: 0, duckKey: false, duckCam: false, duckUntil: 0, stumble: 0, lastAir: -9, lastDuck: -9, fly: 0, handAt: [-9, -9] };
 export const game = { mode: null, planner: null, recorder: null, auto: true, byCamera: false, rows: [], time: 0, left: 0, speed: 12, nextZ: 0, level: 1,
-  score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: 0, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo: false, stars: [], energy: 0, power: null, tally: null };
+  score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: 0, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo: false, stars: [], energy: 0, power: null, ride: null, tally: null };
 // Kopplas till gränssnittet i main.js
-export const on = { score() {}, clear() {}, crash() {}, level() {}, heart() {}, end() {}, star() {}, ready() {}, power() {}, shield() {} };
+export const on = { score() {}, clear() {}, crash() {}, level() {}, heart() {}, end() {}, star() {}, ready() {}, power() {}, ride() {} };
 
 export function jump() { if (player.airT < 0 && game.power?.name !== 'flyga') { player.airT = 0; if (!game.auto) sound.jump(); } }
 export function setLane(l) { l = clamp(l, 0, 2); if (l !== player.lane) { player.lane = l; if (!game.auto) sound.step(); } }
@@ -24,7 +24,7 @@ export function resetRound({ key = 'tid-90-lagom', auto = false, demo = false, l
   g.stars.forEach(s => giveStar(s.mesh));
   const mode = modeFrom(key), d = mode.at(0);
   Object.assign(g, { mode, auto, planner: new Planner(), recorder: auto ? null : new Recorder(limits), rows: [], time: 0, left: mode.seconds, speed: d.speed, nextZ: -d.speed * 3.4, level: 1,
-    score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: mode.hearts, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo, stars: [], energy: 0, power: null, tally: { stars: 0, starsTotal: 0, hands: 0, handsTotal: 0, flyga: 0, snoboll: 0, skold: 0, waits: [] }, readyAt: 0 });
+    score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: mode.hearts, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo, stars: [], energy: 0, power: null, ride: null, tally: { stars: 0, starsTotal: 0, hands: 0, handsTotal: 0, flyga: 0, snoboll: 0, aka: 0, waits: [], rides: [] }, readyAt: 0 });
   Object.assign(player, { lane, airT: -1, duckKey: false, duckCam: false, duckUntil: 0, stumble: 0, lastAir: -9, lastDuck: -9, fly: 0, handAt: [-9, -9] });
   g.planner.lane = lane; g.planner.maybe = [lane];
   setTheme(mode.climb && !auto ? CONFIG.climb.themes[0] : 'skymning');
@@ -32,7 +32,7 @@ export function resetRound({ key = 'tid-90-lagom', auto = false, demo = false, l
 }
 
 function addRow() {
-  const g = game, z = g.nextZ, d = g.mode.at(g.time - z / g.speed);           // svårigheten när hindret når fram
+  const g = game, z = g.nextZ, eta = -z / g.speed, base = g.mode.at(g.time + eta), d = g.ride ? withRide(base, rideBoost(g.ride.boost, base.speed, eta)) : base;           // svårigheten när hindret når fram
   const row = Object.assign(g.planner.next(d, g.auto), { z, items: [], done: false });
   row.kind = pick(byType(row.type));
   for (const x of row.type === 'block' ? row.blocked.map(l => CONFIG.laneX[l]) : [0]) { const o = takeObstacle(row.kind); o.position.set(x, 0, z); row.items.push(o); }
@@ -65,16 +65,26 @@ function moveStars(dist) {
 /* ---------- Superkrafter ---------- */
 export const powerReady = () => !game.auto && !game.power && game.energy >= CONFIG.stars.full;
 export function usePower(name) {
-  const g = game; if (!powerReady()) return false;
-  g.energy = 0; g.power = { name, t: 0, time: CONFIG.powers[name].time }; g.tally[name]++; g.tally.waits.push(+(g.time - g.readyAt).toFixed(1));
+  const g = game; if (!powerReady() || (name === 'aka' && g.ride)) return false;
+  g.energy = 0; if (name !== 'aka') g.power = { name, t: 0, time: CONFIG.powers[name].time }; g.tally[name]++; g.tally.waits.push(+(g.time - g.readyAt).toFixed(1));
   if (name === 'flyga') player.airT = -1;
-  sound.power(); burst(player.x, 1, 0, 40, ['#ffd166', '#ffffff', '#8fd0ff'], 7); on.power(name); on.score();
+  if (name === 'aka') { g.ride = { name: pick(CONFIG.ride.kinds.filter(k => k !== lastRide)), boost: 0, t: 0, top: g.speed }; lastRide = g.ride.name; }
+  sound.power(); burst(player.x, 1, 0, 40, ['#ffd166', '#ffffff', '#8fd0ff'], 7); name === 'aka' ? on.ride(g.ride.name) : on.power(name); on.score();
   return true;
 }
+/* Färdmedel: åks tills man kör in i ett hinder. Farten ökar hela tiden och går sedan tillbaka till den vanliga. */
+let lastRide = '';
+function moveRide(dt, base) {
+  const r = game.ride; if (!r) return base;
+  r.t += dt; r.boost = rideBoost(r.boost, base.speed, dt); r.top = Math.max(r.top, game.speed);
+  return withRide(base, r.boost);
+}
+function endRide() { const r = game.ride; game.ride = null; game.tally.rides.push([r.name, +r.t.toFixed(1), +r.top.toFixed(1)]); on.ride(null); }
+
 function runPower(dt) {
   const g = game, w = g.power; if (!w) return;
   w.t += dt;
-  if (w.name !== 'skold') for (const r of g.rows) if (!r.done && r.z >= (w.name === 'snoboll' ? BALL_Z : 0)) {
+  for (const r of g.rows) if (!r.done && r.z >= (w.name === 'snoboll' ? BALL_Z : 0)) {
     r.done = true; g.total++;                                          // räknas som klarat men loggas inte som en rörelse
     if (w.name === 'snoboll') { for (const o of r.items) { o.visible = false; burst(o.position.x || player.x, 1, r.z, 26, ['#ffffff', '#d9ecf8', '#a9cbe4'], 8); } sound.noise(0.25, 0.6, 1200); }
     cleared();
@@ -82,7 +92,7 @@ function runPower(dt) {
   if (w.t < w.time) return;
   // Kraften tar slut först när det finns tid att hinna med nästa hinder
   const r = g.rows.find(r => !r.done), eta = r ? -r.z / g.speed : 99;
-  if (w.name === 'skold' || eta > Math.min(2, g.mode.at(g.time).gap * 0.8)) { g.power = null; on.power(null); }
+  if (eta > Math.min(2, withRide(g.mode.at(g.time), g.ride?.boost ?? 0).gap * 0.75)) { g.power = null; on.power(null); }
 }
 
 /* Avgör om spelaren klarade hindret, med tidsmarginal före och efter */
@@ -93,9 +103,9 @@ function judge(row) {
   if (!ok && passed < LATE) return;                                           // ge spelaren en liten chans till
   row.done = true;
   if (g.auto) return;
-  if (!ok && g.power?.name === 'skold') {                                     // skölden tar smällen, sviten och hjärtat är kvar
-    g.total++; g.recorder.judged(row, ok, g.time - passed, g.speed); g.power = null; g.safeUntil = g.time + 1.8;
-    row.items.forEach(o => { o.visible = false; }); burst(player.x, 1.2, 0, 50, ['#8fd0ff', '#ffffff'], 8); sound.shield(); on.power(null); on.shield(); return;
+  if (!ok && g.ride) {                                                        // färdmedlet tar smällen, sviten och hjärtat är kvar
+    g.total++; g.recorder.judged(row, ok, g.time - passed, g.speed); g.safeUntil = g.time + 1.8; g.shake = 0.7; player.stumble = 0.7;
+    row.items.forEach(o => { o.visible = false; }); burst(player.x, 0.8, 0, 50, ['#ffffff', '#d9ecf8', '#ffd166'], 8); endRide(); sound.lost(); on.score(); return;
   }
   g.total++;
   g.recorder.judged(row, ok, g.time - passed, g.speed);
@@ -129,7 +139,7 @@ function crashed(row) {
 export function step(dt) {
   const g = game, p = player;
   g.time += dt;
-  const d = g.mode.at(g.time); g.speed += (d.speed - g.speed) * damp(1.5, dt);
+  const d = moveRide(dt, g.mode.at(g.time)); g.speed += (d.speed - g.speed) * damp(1.5, dt);
   if (d.level !== g.level) { g.level = d.level; if (!g.auto) { const t = CONFIG.climb.themes; setTheme(t[Math.floor((d.level - 1) / 2) % t.length]); sound.level(); on.level(d.level); } }
   const dist = g.speed * dt;
   moveWorld(dist, dt); updateTheme(dt);
@@ -159,7 +169,7 @@ export function step(dt) {
   const cut = g.auto ? 5 : 13;
   while (g.rows[0]?.z > cut) g.rows.shift().items.forEach(giveBack);
 
-  updateAvatar(dt, { x: p.x, y: p.y, vx: p.vx, air: p.airT >= 0 ? Math.sin(Math.PI * p.airT) : 0, duck: p.duck, stumble: p.stumble, fly: p.fly, cadence: 6.5 + g.speed * 0.42, auto: g.auto || !g.byCamera });
+  updateAvatar(dt, { x: p.x, y: p.y, vx: p.vx, air: p.airT >= 0 ? Math.sin(Math.PI * p.airT) : 0, duck: p.duck, stumble: p.stumble, fly: p.fly, ride: g.ride?.name, cadence: 6.5 + g.speed * 0.42, auto: g.auto || !g.byCamera });
 
   if (!g.auto) { g.left -= dt; if (g.left <= 0 || (g.mode.climb && g.hearts <= 0)) on.end(); }
 }
@@ -175,7 +185,7 @@ export function nextCue() {
   const r = game.rows.find(r => !r.done), eta = r ? -r.z / game.speed : 99;
   const s = game.byCamera && game.stars.find(s => !s.done && s.side), se = s ? -s.z / game.speed : 99;
   if (s && se < 1.3 && se < eta) return { id: s, cue: s.side < 0 ? 'handV' : 'handH', left: clamp(se / 1.3, 0, 1), now: se < 0.5 };
-  if (game.power && game.power.name !== 'skold') return null;                 // kraften sköter hindren
+  if (game.power) return null;                 // kraften sköter hindren
   if (!r || eta > r.cue) return null;
   let cue = r.type === 'low' ? 'hoppa' : r.type === 'high' ? 'ducka' : 'bra';
   if (r.type === 'block' && r.blocked.includes(player.lane)) cue = freeLane(r.blocked, player.lane, r.prefer) < player.lane ? 'vanster' : 'hoger';

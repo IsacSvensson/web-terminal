@@ -179,3 +179,7 @@ body:not([data-lage=spel]) .iSpel{display:none}
 #kalPlats{grid-template:100%/100%}
 #kraft strong,#aktiv span{justify-self:center;display:inline-block;background:var(--ink);color:#fff;text-shadow:none;border-radius:14px;padding:7px 16px}
 #svit:not(:empty){display:table;background:var(--ink);text-shadow:none;border-radius:10px;padding:2px 10px;margin:4px 0}
+#fard{position:absolute;right:20px;top:88px;display:grid;justify-items:end;gap:4px;background:var(--ink);color:#fff;border-radius:16px;padding:8px 16px;font:400 24px/1.1 var(--rubrik)}
+#fard b{font-weight:400;color:#ffd95e;font-variant-numeric:tabular-nums}
+#fard:not([hidden])~#aktiv{top:172px}
+@media(max-width:760px){#fard{top:74px;right:12px;font-size:18px;padding:6px 12px}#fard:not([hidden])~#aktiv{top:140px}}

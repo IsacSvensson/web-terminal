@@ -20,7 +20,7 @@ export function measure(p, aspect) {
 }
 
 /* Ställningar för stjärnor och superkrafter. Avstånd är andelar av kroppslängden.
-   hands = [vänster, höger] hand uppsträckt, arms = 'flyga' | 'skold' | null, knee = -1 vänster, 1 höger, 0 inget */
+   hands = [vänster, höger] hand uppsträckt, arms = 'flyga' | 'aka' | null, knee = -1 vänster, 1 höger, 0 inget */
 function gestures(p, aspect, body, V) {
   const seen = (...i) => i.every(n => p[n].visibility > V), dx = (a, b) => (p[a].x - p[b].x) * aspect / body, dy = (a, b) => (p[a].y - p[b].y) / body;
   const hands = [[15, 11], [16, 12]].map(([w, s]) => seen(w, s) && dy(w, s) < -0.14);
@@ -29,14 +29,14 @@ function gestures(p, aspect, body, V) {
     // Vänster arm pekar åt höger i kamerabilden, som inte är spegelvänd
     if (Math.abs(dy(15, 11)) < 0.13 && Math.abs(dy(16, 12)) < 0.13 && dx(15, 11) > 0.2 && dx(16, 12) < -0.2) arms = 'flyga';
     const ear = { x: (p[7].x + p[8].x) / 2, y: (p[7].y + p[8].y) / 2 }, near = w => Math.abs(p[w].x - ear.x) * aspect / body < 0.17 && (p[w].y - ear.y) / body < 0.05 && (p[w].y - ear.y) / body > -0.17;
-    if (near(15) && near(16)) arms = 'skold';
+    if (near(15) && near(16)) arms = 'aka';
   }
   let knee = 0;
   if (seen(23, 24, 25, 26)) { const l = dy(25, 23), r = dy(26, 24); if (l < 0.19 && r - l > 0.08) knee = -1; else if (r < 0.19 && l - r > 0.08) knee = 1; }
   return { hands, arms, knee };
 }
 
-/* Känner igen superkrafternas ställningar: 'flyga' och 'skold' hålls en stund, 'snoboll' är att springa på stället */
+/* Känner igen superkrafternas ställningar: 'flyga' och 'aka' hålls en stund, 'snoboll' är att springa på stället */
 export class PowerReader {
   constructor() { this.reset(); }
   reset() { this.arms = null; this.held = 0; this.side = 0; this.steps = []; this.t = 0; }

@@ -57,7 +57,7 @@ export const sound = {
   star(n) { this.tone(1047 * 2 ** (n / 12), { len: 0.1, vol: 0.16, type: 'sine' }); },
   ready() { [523, 784, 1047, 1568].forEach((f, i) => this.tone(f, { at: i * 0.08, len: 0.3, vol: 0.22 })); voice.say('Superkraft!'); },
   power() { this.tone(262, { to: 1047, len: 0.5, vol: 0.28 }); this.noise(0.5, 0.4, 3000); },
-  shield() { this.tone(880, { to: 220, len: 0.3, vol: 0.25, type: 'sine' }); this.noise(0.25, 0.5, 5000); },
+  lost() { this.noise(0.4, 0.6, 1800); this.tone(520, { to: 130, len: 0.4, vol: 0.26 }); this.tone(330, { to: 90, len: 0.3, vol: 0.2, at: 0.12 }); },
   jump() { this.tone(330, { to: 620, len: 0.16, type: 'sine', vol: 0.16 }); },
   step() { this.noise(0.09, 0.22, 2400); },
   tick() { this.tone(660, { len: 0.12, type: 'square', vol: 0.1 }); },

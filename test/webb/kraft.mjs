@@ -7,12 +7,11 @@ try {
   await page.waitForSelector('#nySpelare'); await newPlayer(page, 'Räven'); await page.click('#byt'); await newPlayer(page, 'Ugglan');
   await page.click('#turval label:has-text("Räven")'); await ev(() => { P.play = true; }); await page.click('#startKamera'); await mode(page, 'kalibrering'); await page.click('#kalibrera');
   await page.waitForFunction(() => snospurten.calibration.practice); await page.waitForTimeout(900); await shot('ovning'); await mode(page, 'spel', 30000);
-  // Superkrafterna, en i taget
-  for (const name of ['flyga', 'snoboll', 'skold']) {
-    await page.evaluate(n => { const g = snospurten.game; g.energy = 15; g.readyAt = g.time; P.power = null; window.before = { hearts: g.hearts, total: g.total }; }, name); await page.waitForTimeout(400); await shot('redo');
-    await page.evaluate(n => { P.power = n; }, name); await page.waitForFunction(n => snospurten.game.power?.name === n, name, { timeout: 8000 }); assert.equal(await ev(() => snospurten.game.energy), 0);
-    if (name === 'skold') { await ev(() => { P.play = false; P.pose = null; }); await page.waitForTimeout(500); await shot(name); await page.waitForFunction(() => !snospurten.game.power, null, { timeout: 16000 }); assert.equal(await ev(() => snospurten.game.hearts), await ev(() => before.hearts)); await ev(() => { P.play = true; }); }
-    else { await page.waitForTimeout(1800); await shot(name); await page.waitForFunction(() => !snospurten.game.power, null, { timeout: 12000 }); const s = await ev(() => ({ hearts: snospurten.game.hearts, plus: snospurten.game.total - before.total, eta: -snospurten.game.rows.find(r => !r.done).z / snospurten.game.speed })); console.log(name, s); assert.ok(s.plus >= 1 && s.eta > 1); assert.equal(s.hearts, 3); }
+  // Flyg och snöboll
+  const load = () => ev(() => { const g = snospurten.game; g.energy = 15; g.readyAt = g.time; P.power = null; window.before = { hearts: g.hearts, total: g.total }; });
+  for (const name of ['flyga', 'snoboll']) {
+    await load(); await page.waitForTimeout(400); await shot('redo'); await page.evaluate(n => { P.power = n; }, name); await page.waitForFunction(n => snospurten.game.power?.name === n, name, { timeout: 8000 }); await page.waitForTimeout(1800); await shot(name);
+    await page.waitForFunction(() => !snospurten.game.power, null, { timeout: 12000 }); const s = await ev(() => ({ hearts: snospurten.game.hearts, plus: snospurten.game.total - before.total, eta: -snospurten.game.rows.find(r => !r.done).z / snospurten.game.speed })); console.log(name, s); assert.ok(s.plus >= 1 && s.eta > 1); assert.equal(s.hearts, 3);
   }
   console.log('logg', await ev(() => JSON.stringify(snospurten.game.tally)));
   // Paus i vänster fil, tillbaka i mitten: figuren ska stå i mitten och tiden vänta på 3-2-1

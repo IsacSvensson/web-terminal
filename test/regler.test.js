@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../public/js/config.js';
 import { measure, PoseReader, PowerReader, StandStill, Practice } from '../public/js/reader.js';
-import { modeFrom, Planner, freeLane } from '../public/js/rules.js';
+import { modeFrom, Planner, freeLane, withRide, rideBoost } from '../public/js/rules.js';
 import { Recorder } from '../public/js/recorder.js';
 
 /* En påhittad kropp. up = hur högt kroppen är (i kroppslängder), down = hur djup duckningen är */
@@ -95,13 +95,20 @@ test('nästa hinder går att klara i ett steg, med eller utan stjärnorna', () =
 /* Kropp med armar och knän */
 function figure({ scale = 1, arms = 'ner', knee = 0, up = 0, down = 0 } = {}) {
   const H = 0.55 * scale, a = 4 / 3, r = () => (Math.random() - 0.5) * 0.008 * H, p = (dx, y) => ({ x: 0.5 + dx * H / a + r(), y: 0.35 + (y - up) * H + r(), visibility: 0.95 }), d = down, l = Array.from({ length: 33 }, () => p(0, -0.2 + d));
-  const w = { ner: [0.2, 0.4], flyga: [0.45, 0.02], skold: [0.07, -0.27], uppe: [0.18, -0.45], vh: null }[arms], hip = 0.38 + d * 0.75;
+  const w = { ner: [0.2, 0.4], flyga: [0.45, 0.02], aka: [0.07, -0.27], uppe: [0.18, -0.45], vh: null }[arms], hip = 0.38 + d * 0.75;
   Object.assign(l, { 7: p(0.06, -0.22 + d), 8: p(-0.06, -0.22 + d), 11: p(0.13, d), 12: p(-0.13, d), 15: w ? p(w[0], w[1] + d) : p(0.2, -0.4), 16: w ? p(-w[0], w[1] + d) : p(-0.2, 0.4), 23: p(0.08, hip), 24: p(-0.08, hip), 25: p(0.08, 0.68 + d * 0.3 - (knee < 0 ? 0.2 : 0)), 26: p(-0.08, 0.68 + d * 0.3 - (knee > 0 ? 0.2 : 0)), 27: p(0.08, 1), 28: p(-0.08, 1) });
   return measure(l, a);
 }
 for (const scale of [1, 0.5]) test(`superkrafter känns igen, kroppsstorlek ${scale}`, () => {
   const go = (fn, sec = 2) => { const r = new PowerReader(); for (let t = 0; t < sec; t += 1 / 30) { const f = r.update(figure({ scale, ...fn(t) }), 1 / 30); if (f) return f; } return null; };
-  assert.equal(go(() => ({ arms: 'flyga' })), 'flyga'); assert.equal(go(() => ({ arms: 'skold' })), 'skold'); assert.equal(go(t => ({ knee: Math.sin(t * 9) > 0.2 ? 1 : Math.sin(t * 9) < -0.2 ? -1 : 0 })), 'snoboll');
+  assert.equal(go(() => ({ arms: 'flyga' })), 'flyga'); assert.equal(go(() => ({ arms: 'aka' })), 'aka'); assert.equal(go(t => ({ knee: Math.sin(t * 9) > 0.2 ? 1 : Math.sin(t * 9) < -0.2 ? -1 : 0 })), 'snoboll');
   assert.equal(go(() => ({})), null); assert.equal(go(() => ({ arms: 'uppe' })), null); assert.equal(go(() => ({ arms: 'vh' })), null); assert.equal(go(t => ({ down: t < 1 ? 0.3 : 0 })), null); assert.equal(go(t => ({ up: Math.max(0, 0.2 * Math.sin(t * 6)) })), null);
   assert.equal(go(t => ({ arms: t % 0.8 < 0.4 ? 'flyga' : 'ner' })), null, 'kort svep med armarna'); assert.deepEqual(figure({ scale, arms: 'vh' }).hands, [true, false]); assert.deepEqual(figure({ scale }).hands, [false, false]);
+});
+
+test('färdmedel: farten ökar snabbare än vanligt men banan går alltid att klara', () => {
+  const m = modeFrom('fjall'), c = CONFIG.ride;
+  assert.ok(c.accel > 4 * CONFIG.climb.speed.step / CONFIG.climb.levelTime);
+  for (const t of [0, 100, 600]) { const base = m.at(t); let b = 0, last = base.speed; for (let s = 0; s < 200; s++) { b = rideBoost(b, base.speed, 1); const d = withRide(base, b); assert.ok(d.speed >= last && d.speed <= c.maxSpeed + 1e-9); assert.ok(d.gap >= 1.45 - 1e-9 && d.gap <= base.gap); assert.ok(!base.combo || d.comboGap >= 1.15 - 1e-9); last = d.speed; } assert.equal(last, c.maxSpeed); }
+  assert.equal(withRide(m.at(50), 0).speed, m.at(50).speed);
 });

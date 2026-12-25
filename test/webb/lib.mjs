@@ -33,7 +33,7 @@ function fakePlayer() {
     if (P.act === 'duck') { const k = u < 0.2 ? u / 0.2 : u < 0.6 ? 1 : u < 0.8 ? 1 - (u - 0.6) / 0.2 : (P.act = null, 0); sh = P.duck * k; hp = P.duck * 0.73 * k; }
     P.x += (P.goal - P.x) * 0.2;
     const a = 640 / 480, H = 0.55 * P.scale, cx = 0.5 - P.x * H / a, pt = (dx, y) => ({ x: cx + dx * H / a + noise(), y: 0.35 + y * H + noise(), z: 0, visibility: 0.95 }), lm = Array.from({ length: 33 }, () => pt(0, -0.2 + sh));
-    const run = P.pose === 'snoboll' ? Math.sin(now() * 10) : 0, k = (s, y) => y - (run * s > 0.2 ? 0.2 : 0), W = { flyga: [0.45, 0.02, 0.3, 0.01], skold: [0.07, -0.27, 0.22, -0.1] }[P.pose];
+    const run = P.pose === 'snoboll' ? Math.sin(now() * 10) : 0, k = (s, y) => y - (run * s > 0.2 ? 0.2 : 0), W = { flyga: [0.45, 0.02, 0.3, 0.01], aka: [0.07, -0.27, 0.22, -0.1] }[P.pose];
     const ay = P.up ? -0.25 : 0.22, wy = P.up ? -0.5 : 0.4, air = P.act === 'jump' ? Math.min(hp, 0) : 0;
     for (const [i, dx, y] of [[7, 0.06, -0.22 + sh], [8, -0.06, -0.22 + sh], [11, 0.13, sh], [12, -0.13, sh], [13, 0.2, ay + sh], [14, -0.2, ay + sh], [15, 0.2, wy + sh], [16, -0.2, wy + sh], [23, 0.08, 0.38 + hp], [24, -0.08, 0.38 + hp], [25, 0.08, k(1, 0.69 + (hp + air) / 2)], [26, -0.08, k(-1, 0.69 + (hp + air) / 2)], [27, 0.08, 1 + air], [28, -0.08, 1 + air]]) lm[i] = pt(dx, y);
     if (W) { lm[15] = pt(W[0], W[1] + sh); lm[16] = pt(-W[0], W[1] + sh); lm[13] = pt(W[2], W[3] + sh); lm[14] = pt(-W[2], W[3] + sh); } else if (P.hand) { lm[P.hand < 0 ? 15 : 16] = pt(-0.2 * P.hand, -0.45 + sh); lm[P.hand < 0 ? 13 : 14] = pt(-0.2 * P.hand, -0.2 + sh); }
@@ -49,7 +49,7 @@ function fakePlayer() {
     step = null; if (S.ui.mode !== 'spel') return;
     const star = S.game.stars.find(s => !s.done && s.side); P.hand = star && -star.z / S.game.speed < 0.8 ? star.side : 0;
     P.pose = P.power && S.powerReady() ? P.power : null;
-    const r = S.game.rows.find(r => !r.done); if (!r || r.acted || (S.game.power && S.game.power.name !== 'skold')) return; const eta = -r.z / S.game.speed;
+    const r = S.game.rows.find(r => !r.done); if (!r || r.acted || S.game.power) return; const eta = -r.z / S.game.speed;
     if (r.type !== 'block' && eta < 0.45 + Math.random() * 0.1) { r.acted = true; P.do(r.type === 'low' ? 'jump' : 'duck'); }
     if (r.type === 'block' && eta < 1.1) { r.acted = true; const l = S.player.lane; if (r.blocked.includes(l)) P.goal = ([0, 1, 2].filter(x => !r.blocked.includes(x)).sort((a, b) => Math.abs(a - l) - Math.abs(b - l))[0] - 1) * 0.38; }
   }, 16);

@@ -89,7 +89,7 @@ docker compose up -d
 |---|---|---|
 | Flyg | Armarna rakt ut i cirka en halv sekund | Figuren flyger över hindren i minst 5 sekunder |
 | Jättesnöboll | Spring på stället med höga knän, fyra steg | En snöboll krossar hindren i minst 5 sekunder. Knäna måste synas i bild. |
-| Sköld | Händerna på huvudet i cirka en halv sekund | Nästa krock inom 15 sekunder kostar varken hjärta eller svit |
+| Färdmedel | Händerna på huvudet i cirka en halv sekund, som en hjälm | Skateboard, hoverboard, kickbike, cykel eller inlines. Farten ökar hela tiden tills man kör in i ett hinder. Då försvinner färdmedlet i stället för ett hjärta, och farten går tillbaka till den vanliga. |
 
 **Turas om.** Välj flera spelare i menyn. Efter varje runda håller nästa barn upp händerna, och kameran ställs in på nytt av sig själv.
 
@@ -119,6 +119,7 @@ npm test                             # regler, rörelsetolkning och server
 node test/webb/fjall.mjs             # hela spelet i webbläsare, kräver Playwright
 node test/webb/ovrigt.mjs
 node test/webb/kraft.mjs
+node test/webb/fard.mjs
 node test/webb/kamera.mjs
 ```
 
@@ -128,7 +129,7 @@ node test/webb/kamera.mjs
 | `public/js/reader.js` | Rörelsetolkning, kalibrering och övning |
 | `public/js/rules.js`, `game.js` | Svårighetskurva, hinder, poäng och hjärtan |
 | `public/js/recorder.js` | Loggen per hinder |
-| `public/js/world.js`, `avatar.js`, `krafter.js` | 3D-världen, figuren, stjärnor och superkrafter |
+| `public/js/world.js`, `avatar.js`, `krafter.js` | 3D-världen, figuren, stjärnor, superkrafter och färdmedel |
 | `server/` | Webbserver, API och SQLite |
 
 `@mediapipe/tasks-vision` är låst till 0.10.35, eftersom version 1.0 och senare skickar användningsdata till Google.
