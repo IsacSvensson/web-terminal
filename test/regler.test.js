@@ -109,6 +109,6 @@ for (const scale of [1, 0.5]) test(`superkrafter känns igen, kroppsstorlek ${sc
 test('färdmedel: farten ökar snabbare än vanligt men banan går alltid att klara', () => {
   const m = modeFrom('fjall'), c = CONFIG.ride;
   assert.ok(c.accel > 4 * CONFIG.climb.speed.step / CONFIG.climb.levelTime);
-  for (const t of [0, 100, 600]) { const base = m.at(t); let b = 0, last = base.speed; for (let s = 0; s < 200; s++) { b = rideBoost(b, base.speed, 1); const d = withRide(base, b); assert.ok(d.speed >= last && d.speed <= c.maxSpeed + 1e-9); assert.ok(d.gap >= 1.45 - 1e-9 && d.gap <= base.gap); assert.ok(!base.combo || d.comboGap >= 1.15 - 1e-9); last = d.speed; } assert.equal(last, c.maxSpeed); }
+  for (const t of [0, 100, 600]) { const base = m.at(t); let b = 0, last = base.speed; for (let s = 0; s < 200; s++) { b = rideBoost(b, base.speed, 1); const d = withRide(base, b); assert.ok(d.speed >= last && d.speed <= c.maxSpeed + 1e-9); assert.ok(d.gap >= c.minGap - 1e-9 && d.gap <= base.gap); assert.ok(!base.combo || d.comboGap >= c.minCombo - 1e-9); last = d.speed; } assert.equal(last, c.maxSpeed); }
   assert.equal(withRide(m.at(50), 0).speed, m.at(50).speed);
 });

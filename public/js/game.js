@@ -79,7 +79,13 @@ function moveRide(dt, base) {
   r.t += dt; r.boost = rideBoost(r.boost, base.speed, dt); r.top = Math.max(r.top, game.speed);
   return withRide(base, r.boost);
 }
-function endRide() { const r = game.ride; game.ride = null; game.tally.rides.push([r.name, +r.t.toFixed(1), +r.top.toFixed(1)]); on.ride(null); }
+function endRide() {
+  const g = game, r = g.ride, ahead = x => !x.done && x.z < -0.5; g.ride = null;
+  // Hindren framför var utplacerade för den höga farten. De byts mot nya med vanligt avstånd.
+  g.rows.filter(ahead).forEach(x => x.items.forEach(giveBack)); g.rows = g.rows.filter(x => !ahead(x));
+  g.stars.filter(ahead).forEach(x => giveStar(x.mesh)); g.stars = g.stars.filter(x => !ahead(x));
+  Object.assign(g.planner, { lane: player.lane, maybe: [player.lane], force: null }); g.nextZ = -Math.max(24, g.speed);
+  game.tally.rides.push([r.name, +r.t.toFixed(1), +r.top.toFixed(1)]); on.ride(null); }
 
 function runPower(dt) {
   const g = game, w = g.power; if (!w) return;
@@ -92,7 +98,7 @@ function runPower(dt) {
   if (w.t < w.time) return;
   // Kraften tar slut först när det finns tid att hinna med nästa hinder
   const r = g.rows.find(r => !r.done), eta = r ? -r.z / g.speed : 99;
-  if (eta > Math.min(2, withRide(g.mode.at(g.time), g.ride?.boost ?? 0).gap * 0.75)) { g.power = null; on.power(null); }
+  if (eta > Math.min(2, withRide(g.mode.at(g.time), g.ride?.boost ?? 0).gap * 0.8)) { g.power = null; on.power(null); }
 }
 
 /* Avgör om spelaren klarade hindret, med tidsmarginal före och efter */
@@ -139,7 +145,7 @@ function crashed(row) {
 export function step(dt) {
   const g = game, p = player;
   g.time += dt;
-  const d = moveRide(dt, g.mode.at(g.time)); g.speed += (d.speed - g.speed) * damp(1.5, dt);
+  const d = moveRide(dt, g.mode.at(g.time)); g.speed += (d.speed - g.speed) * damp(g.speed > d.speed ? 3 : 1.5, dt);
   if (d.level !== g.level) { g.level = d.level; if (!g.auto) { const t = env.themes; setTheme(t[Math.floor((d.level - 1) / 2) % t.length]); sound.level(); on.level(d.level); } }
   const dist = g.speed * dt;
   moveWorld(dist, dt); updateTheme(dt);
