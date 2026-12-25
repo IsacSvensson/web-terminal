@@ -1,43 +1,148 @@
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    <meta
-      name="description"
-      content="Web site created using create-react-app"
-    />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-    <!--
-      Notice the use of %PUBLIC_URL% in the tags above.
-      It will be replaced with the URL of the `public` folder during the build.
-      Only files inside the `public` folder can be referenced from the HTML.
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Snöspurten</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/ikon.svg">
+<link rel="stylesheet" href="/css/spel.css">
+</head>
+<body data-lage="vem">
 
-      Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-      work correctly both with client-side routing and a non-root public URL.
-      Learn how to configure a non-root public URL by running `npm run build`.
-    -->
-    <title>React App</title>
-  </head>
-  <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
-    <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
+<canvas id="scen" aria-label="Spelbanan i 3D"></canvas>
 
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
+<!-- Ikoner som återanvänds i menyn och i spelet -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-hoppa" viewBox="0 0 48 48"><circle cx="24" cy="8" r="4.5"/><path d="M24 15v11M24 18l-10-8M24 18l10-8M24 26l-8 5 2 7M24 26l8 5-2 7M8 46h32"/></symbol>
+  <symbol id="i-ducka" viewBox="0 0 48 48"><path d="M5 5h38M12 5v6M36 5v6"/><circle cx="31" cy="21" r="4.5"/><path d="M27 27l-9 7 11 3-5 8M26 28l9 5M8 46h32"/></symbol>
+  <symbol id="i-vanster" viewBox="0 0 48 48"><path d="M41 24H8M21 10L7 24l14 14"/></symbol>
+  <symbol id="i-hoger" viewBox="0 0 48 48"><path d="M7 24h33M27 10l14 14-14 14"/></symbol>
+  <symbol id="i-sida" viewBox="0 0 48 48"><circle cx="24" cy="10" r="4.5"/><path d="M24 17v13M24 30l-5 13M24 30l5 13M24 21l-5 6M24 21l5 6M11 15l-8 8 8 8M37 15l8 8-8 8"/></symbol>
+  <symbol id="i-bra" viewBox="0 0 48 48"><path d="M8 25l11 11 21-24"/></symbol>
+  <symbol id="i-mitten" viewBox="0 0 48 48"><path d="M24 6v24M14 21l10 10 10-10M10 42h28"/></symbol>
+  <symbol id="i-hjarta" viewBox="0 0 48 48"><path d="M24 42C8 30 5 22 5 16A10 10 0 0 1 24 12a10 10 0 0 1 19 4c0 6-3 14-19 26z"/></symbol>
+</svg>
 
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
-  </body>
+<!-- HUD -->
+<div id="hud">
+  <div id="poangruta"><span id="poang">0</span><span id="svit"></span><div id="hjartan" role="img" hidden></div></div>
+  <div id="niva" hidden></div>
+  <div id="tid" role="img" aria-label="Tid kvar"><i></i></div>
+  <div id="signal" hidden><div><svg class="ikon" aria-hidden="true"><use href="#i-hoppa"/></svg></div><span></span></div>
+  <div id="knappar">
+    <button class="rund iSpel" id="kalibreraOm" aria-label="Kalibrera om" title="Kalibrera om (C)" hidden><svg class="ikon" viewBox="0 0 48 48"><circle cx="24" cy="24" r="13"/><path d="M24 3v10M24 35v10M3 24h10M35 24h10"/></svg></button>
+    <button class="rund" id="ljud" aria-label="Ljud på" aria-pressed="true" title="Ljud (M)"><svg class="ikon" viewBox="0 0 48 48"><path d="M7 18v12h8l11 9V9L15 18z"/><path id="ljudVag" d="M33 17c4 4 4 10 0 14M39 11c8 7 8 19 0 26"/></svg></button>
+    <button class="rund iSpel" id="pausknapp" aria-label="Pausa" title="Paus (Esc)"><svg class="ikon" viewBox="0 0 48 48"><path d="M17 11v26M31 11v26"/></svg></button>
+  </div>
+</div>
+
+<!-- Kamerarutan. Själva canvasen flyttas till kalibreringspanelen när den behövs större. -->
+<div id="pip"><canvas id="kamera" width="480" height="360" aria-label="Webbkameran med utritat skelett"></canvas><div id="lage"><span id="lageText"></span><span id="lageFps"></span></div></div>
+<video id="video" playsinline muted style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+
+<!-- Vem ska spela? -->
+<section class="panel" data-panel="vem">
+  <h1>Snöspurten</h1>
+  <p>Vem ska spela?</p>
+  <p class="fel" id="vemFel" role="alert" hidden></p>
+  <div class="spelare" id="spelare"></div>
+  <button id="gast" hidden>Spela som gäst</button>
+  <a class="lank" href="/foralder">För föräldrar</a>
+</section>
+
+<!-- Ny spelare -->
+<form class="panel" data-panel="ny" id="nyPanel" autocomplete="off" hidden>
+  <div class="vem"><span id="nyFigur"></span><h2>Ny spelare</h2></div>
+  <div><label for="nyNamn">Smeknamn</label><input type="text" id="nyNamn" maxlength="14" required></div>
+  <fieldset><legend>Jacka</legend><div class="farger"><label title="Röd"><input type="radio" name="jacket" value="#d62839" aria-label="Röd" checked><span style="background:#d62839"></span></label><label title="Blå"><input type="radio" name="jacket" value="#2f7fb5" aria-label="Blå"><span style="background:#2f7fb5"></span></label><label title="Grön"><input type="radio" name="jacket" value="#2e8b57" aria-label="Grön"><span style="background:#2e8b57"></span></label><label title="Gul"><input type="radio" name="jacket" value="#f2a541" aria-label="Gul"><span style="background:#f2a541"></span></label><label title="Lila"><input type="radio" name="jacket" value="#7a4fb0" aria-label="Lila"><span style="background:#7a4fb0"></span></label><label title="Rosa"><input type="radio" name="jacket" value="#e0679b" aria-label="Rosa"><span style="background:#e0679b"></span></label><label title="Mörkblå"><input type="radio" name="jacket" value="#1f3b57" aria-label="Mörkblå"><span style="background:#1f3b57"></span></label></div></fieldset>
+  <fieldset><legend>Mössa</legend><div class="farger"><label title="Röd"><input type="radio" name="hat" value="#d62839" aria-label="Röd"><span style="background:#d62839"></span></label><label title="Blå"><input type="radio" name="hat" value="#2f7fb5" aria-label="Blå" checked><span style="background:#2f7fb5"></span></label><label title="Grön"><input type="radio" name="hat" value="#2e8b57" aria-label="Grön"><span style="background:#2e8b57"></span></label><label title="Gul"><input type="radio" name="hat" value="#f2a541" aria-label="Gul"><span style="background:#f2a541"></span></label><label title="Lila"><input type="radio" name="hat" value="#7a4fb0" aria-label="Lila"><span style="background:#7a4fb0"></span></label><label title="Rosa"><input type="radio" name="hat" value="#e0679b" aria-label="Rosa"><span style="background:#e0679b"></span></label><label title="Mörkblå"><input type="radio" name="hat" value="#1f3b57" aria-label="Mörkblå"><span style="background:#1f3b57"></span></label></div></fieldset>
+  <p class="fel" id="nyFel" role="alert" hidden></p>
+  <div class="tva"><button type="button" id="nyAvbryt">Avbryt</button><button class="stor" id="nySpara">Klar</button></div>
+</form>
+
+<!-- Meny -->
+<section class="panel" id="menyPanel" data-panel="meny" hidden>
+  <div class="vem"><span id="menyFigur"></span><h2 id="menyNamn"></h2><button id="byt">Byt</button></div>
+  <div class="lagen" role="radiogroup" aria-label="Spelläge">
+    <label><input type="radio" name="lage" value="fjall" checked><span><strong>Fjälltoppen</strong>Tre hjärtan. Det blir svårare och svårare.</span></label>
+    <label><input type="radio" name="lage" value="tid"><span><strong>Tidsrunda</strong>Jämnt tempo. Ingen kan förlora.</span></label>
+  </div>
+  <div class="val" id="tidVal" hidden>
+    <fieldset><legend>Tid i sekunder</legend><div class="seg"><label><input type="radio" name="tid" value="60"><span>60</span></label><label><input type="radio" name="tid" value="90" checked><span>90</span></label><label><input type="radio" name="tid" value="180"><span>180</span></label></div></fieldset>
+    <fieldset><legend>Tempo</legend><div class="seg"><label><input type="radio" name="tempo" value="lugnt"><span>Lugnt</span></label><label><input type="radio" name="tempo" value="lagom" checked><span>Lagom</span></label><label><input type="radio" name="tempo" value="snabbt"><span>Snabbt</span></label></div></fieldset>
+  </div>
+  <p class="fel" id="menyFel" role="alert" hidden></p>
+  <div class="rad">
+    <button class="stor" id="startKamera">Starta med kamera</button>
+    <div class="tva"><button id="visaLista">Topplista</button><button id="startTangent">Utan kamera</button></div>
+  </div>
+  <button class="lank" id="ovaIgen" style="background:none;min-height:0" hidden>Gör om hopp- och duckövningen</button>
+</section>
+
+<!-- Topplista -->
+<section class="panel" data-panel="topplista" hidden>
+  <h2>Topplista</h2>
+  <select id="listLage" aria-label="Spelläge"></select>
+  <div class="seg"><label><input type="radio" name="scope" value="vecka" checked><span>Den här veckan</span></label><label><input type="radio" name="scope" value="alla"><span>Genom tiderna</span></label></div>
+  <ol class="lista" id="lista"></ol>
+  <p id="listText" role="status" hidden></p>
+  <button id="listTillbaka">Tillbaka</button>
+</section>
+
+<!-- Laddning -->
+<section class="panel" id="laddPanel" data-panel="laddar" hidden>
+  <h2>Gör i ordning kameran</h2>
+  <p id="laddText" role="status">Väntar på att du godkänner kameran …</p>
+  <div class="stapel"><i id="laddStapel"></i></div>
+  <button id="laddAvbryt">Avbryt</button>
+</section>
+
+<!-- Kalibrering och övning -->
+<section class="panel" id="kalPanel" data-panel="kalibrering" hidden>
+  <h2 id="kalRubrik">Ställ dig framför kameran</h2>
+  <div id="kalPlats"></div>
+  <p id="kalStatus" role="status">Letar efter dig …</p>
+  <div class="stapel" id="ovStapel" hidden><i></i></div>
+  <div class="rad">
+    <button class="stor" id="kalibrera">Jag är redo</button>
+    <button id="hoppaOver" hidden>Hoppa över övningen</button>
+    <button id="kalTillbaka">Till menyn</button>
+  </div>
+  <p class="liten" id="kalTips">Stå ungefär två meter bort så att du syns från huvudet till knäna. Du kan också starta genom att hålla upp båda händerna över huvudet.</p>
+</section>
+
+<!-- Paus -->
+<section class="panel" id="pausPanel" data-panel="paus" hidden>
+  <h2>Paus</h2>
+  <p id="pausText">Spelet väntar på dig.</p>
+  <div class="rad">
+    <button class="stor" id="fortsatt">Fortsätt</button>
+    <button id="pausKalibrera" hidden>Kalibrera om</button>
+    <button id="pausMeny">Till menyn</button>
+  </div>
+</section>
+
+<!-- Resultat -->
+<section class="panel" id="slutPanel" data-panel="slut" hidden>
+  <h2 id="slutRubrik">Bra spurtat!</h2>
+  <div><span id="slutPoang">0</span> <span>poäng</span></div>
+  <p id="placering" role="status" hidden></p>
+  <dl class="resultat">
+    <div><dt>Undvikna hinder</dt><dd id="slutKlarade">0</dd></div>
+    <div><dt>Längsta svit</dt><dd id="slutSvit">0</dd></div>
+    <div><dt id="slutTredjeNamn">Nivå</dt><dd id="slutTredje">0</dd></div>
+  </dl>
+  <div class="rad">
+    <button class="stor" id="igen">Spela igen</button>
+    <div class="tva"><button id="slutLista">Topplista</button><button id="slutMeny">Till menyn</button></div>
+  </div>
+  <p class="liten" id="slutTips" hidden>Håll upp båda händerna över huvudet för att spela igen.</p>
+</section>
+
+<div id="blixt"></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="stort" aria-live="assertive" hidden></div>
+
+<script type="module" src="/js/boot.js"></script>
+</body>
 </html>

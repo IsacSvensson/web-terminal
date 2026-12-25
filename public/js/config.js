@@ -1,0 +1,41 @@
+/* Alla värden som är tänkta att justeras. Tider i sekunder, avstånd i meter. */
+export const CONFIG = {
+  version: '2.0.0',
+  laneX: [-2.4, 0, 2.4],               // banans tre filer: Vänster, Mitten, Höger
+  viewDistance: 105,                   // så långt fram ställs hindren ut
+  points: 10,
+
+  // Tidsrundan: jämnt tempo. gap = sekunder mellan hindren
+  tempo: { lugnt: { speed: 9, gap: 3.0 }, lagom: { speed: 12, gap: 2.3 }, snabbt: { speed: 15, gap: 1.8 } },
+
+  // Fjälltoppen: svårare för varje nivå. Värdena räknas från nivå 1 och stannar vid sin gräns.
+  climb: {
+    levelTime: 30, hearts: 3, heartEvery: 10,     // tio klarade i rad ger ett hjärta tillbaka
+    speed: { start: 8, step: 0.9, limit: 16 },
+    gap: { start: 3.3, step: -0.22, limit: 1.45 },  // aldrig tätare, så att man hinner landa
+    cue: { start: 2.4, step: -0.13, limit: 1.2 },   // så länge i förväg visas signalen
+    twoLanes: { start: 0.1, step: 0.12, limit: 0.85 }, // andel blockader som täcker två filer
+    comboFrom: 3, combo: { start: 0, step: 0.1, limit: 0.4 }, comboGap: { start: 1.6, step: -0.06, limit: 1.15 },
+    themes: ['dag', 'skymning', 'natt', 'norrsken'],
+  },
+
+  // Rörelsetolkning. Alla mått är andelar av kroppslängden (axel till ankel).
+  pose: {
+    limits: { jump: 0.12, duck: 0.15, lane: 0.25 }, // används tills barnet har gjort övningen
+    HIP_SHARE: 0.33,      // höfterna måste upp minst så stor del av hoppgränsen (lyfta armar är inget hopp)
+    JUMP_END: 0.55, DUCK_END: 0.67, LANE_DEAD: 0.16, // var rörelsen räknas som avslutad, del av gränsen
+    GRAVITY: 8.5,         // fallrörelse i kroppslängder/s², för att förutse hoppets höjd
+    EARLY_SPEED: 0.8,     // minsta fart uppåt för att känna igen ett hopp i förväg
+    LANE_MAX: 0.20,       // filgränsen ligger aldrig längre från mitten än så (andel av bildbredden)
+    TORSO_TO_BODY: 2.5,   // kroppslängd ≈ bål × 2,5 när fötterna inte syns
+    MIN_VISIBILITY: 0.5, LOST_AFTER: 0.9,
+  },
+  calibration: { SECONDS: 3, SAMPLE_LAST: 1.0, MAX_WOBBLE: 0.035 },
+  // Övningen: gränsen sätts till en andel av vad barnet visar, inom rimliga värden
+  practice: { SHARE: 0.55, TIMEOUT: 14, jump: [0.05, 0.14], duck: [0.09, 0.22], lane: [0.12, 0.30] },
+
+  hit: { EARLY: 0.4, LATE: 0.12 },     // tidsmarginal runt hindret, väger upp kamerans fördröjning
+  jump: { HEIGHT: 1.55, TIME: 0.78 },
+  mediapipe: { bundle: '/vendor/mediapipe/vision_bundle.mjs', loader: '/vendor/mediapipe/vision_wasm_internal.js',
+    wasm: '/vendor/mediapipe/vision_wasm_internal.wasm', model: '/vendor/mediapipe/pose_landmarker_lite.task' },
+};

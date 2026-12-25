@@ -1,0 +1,8 @@
+node_modules
+public/vendor
+data
+secrets
+.env
+.git
+test
+*.zip
