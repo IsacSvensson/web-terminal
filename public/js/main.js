@@ -190,12 +190,13 @@ const calibration = {
 };
 async function saveLimits(p) { if (p.id !== null) try { await api('PATCH', 'profiles/' + p.id, { limits: p.limits }); } catch (e) { console.warn('Gränserna sparades inte:', e.message); } }
 
+const endTry = used => { if (game.tally.tries.length < 8) game.tally.tries.push(powers.summary(used)); powers.reset(); };
 camera_.seen = (m, dt, move, world) => {
   if (ui.mode === 'kalibrering') calibration.seen(m, dt);
   if (move && ui.mode === 'spel' && game.byCamera && (counting > 0 || game.waiting)) syncBody();
   else if (move && ui.mode === 'spel' && game.byCamera) {
     m.hands.forEach((up, i) => { if (up) player.handAt[i] = game.time; });
-    if (powerReady()) { const name = powers.update(m, dt); if (name) usePower(name); }
+    if (powerReady()) { const name = powers.update(m, dt); if (name && usePower(name)) endTry(name); else if (name) { powers.held = 0; powers.steps = []; } }
     if (move.jumped) jump();
     if (move.laneChanged) setLane(move.lane);
     player.duckCam = move.ducking;
@@ -243,11 +244,12 @@ function resume() { if (ui.mode === 'paus') { setMode('spel'); countIn(); } }
 function report(finished) {
   const g = game, r = reader;
   if (who.id === null || !g.total) return Promise.resolve(null);
+  if (g.byCamera && powerReady() && powers.t > 1) endTry(null);   // redo, men aldrig använd
   const id = newest = crypto.randomUUID(), round1 = v => Math.round(v * 10) / 10;
   return saveRound({ id, profileId: who.id, startedAt, mode: g.mode.key, input: g.byCamera ? 'kamera' : 'tangent', score: g.score, cleared: g.cleared, total: g.total, streak: g.best, level: g.level,
     seconds: round1(g.time), finished, obstacles: g.recorder.finish(),
     meta: { version: CONFIG.version, renderFps: playTime ? round1(frames / playTime) : null, screen: `${innerWidth}x${innerHeight}`, miljo: env.name, ...g.tally,
-      ...(g.byCamera && { trackFps: round1(tracker.fps), trackMs: round1(tracker.cost), delegate: tracker.delegate, limits: r.limits, body: +r.base.body.toFixed(3), jumps: r.jumps, earlyJumps: r.earlyJumps, falseStarts: r.falseStarts, ducks: r.ducks }) } });
+      ...(g.byCamera && { trackFps: round1(tracker.fps), trackMs: round1(tracker.cost), delegate: tracker.delegate, limits: r.limits, body: +r.base.body.toFixed(3), jumps: r.jumps, earlyJumps: r.earlyJumps, falseStarts: r.falseStarts, ducks: r.ducks, rebased: r.rebased }) } });
 }
 async function endRound() {
   const g = game, saved = report(true), climb = g.mode.climb;
@@ -277,6 +279,7 @@ on.power = name => { if (name) { flashText(POWERS[name]); $('aktiv').firstElemen
 on.ride = name => { if (name) { flashText(RIDE_NAMES[name] + '!'); $('fard').firstElementChild.textContent = RIDE_NAMES[name]; } else floatText('Hoppsan!', 'krock'); };
 function updatePower() {
   const ready = powerReady() && !game.waiting, w = game.power; if ($('kraft').hidden === ready) show('kraft', ready); if ($('aktiv').hidden === !!w) show('aktiv', !!w);
+  if (ready) { const t = game.byCamera && powers.legs < 0.4 ? 'Spring och sväng med armarna' : 'Spring på stället', b = $('bollTips'); if (b.textContent !== t) b.textContent = t; }
   if (ready) { const p = powers.progress; document.querySelectorAll('[data-kraft]').forEach(d => d.style.setProperty('--hold', p?.name === d.dataset.kraft ? p.value.toFixed(2) : 0)); }
   const ride = game.ride; if ($('fard').hidden === !!ride) { show('fard', !!ride); document.querySelector('[data-kraft=aka]').hidden = !!ride; }
   if (ride) { const kmh = Math.round(game.speed * 3.6) + ' km/h', b = $('fard').lastElementChild; if (b.textContent !== kmh) b.textContent = kmh; }

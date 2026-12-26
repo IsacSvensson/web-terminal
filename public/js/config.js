@@ -1,6 +1,6 @@
 /* Alla värden som är tänkta att justeras. Tider i sekunder, avstånd i meter. */
 export const CONFIG = {
-  version: '2.3.1',
+  version: '2.4.0',
   laneX: [-2.4, 0, 2.4],               // banans tre filer: Vänster, Mitten, Höger
   viewDistance: 105,                   // så långt fram ställs hindren ut
   points: 10,
@@ -25,9 +25,11 @@ export const CONFIG = {
   },
 
   // Stjärnor laddar superkraften. De ligger mellan hindren när det finns tid att ta dem.
-  stars: { chance: 0.7, moveFrom: 2.2, handFrom: 2.0, handShare: 0.35, points: 2, handPoints: 10, handEnergy: 3, full: 15 },
+  stars: { chance: 0.7, moveFrom: 2.2, handFrom: 2.0, handShare: 0.35, points: 2, handPoints: 10, handEnergy: 3, full: 9, handTime: 1.2 },
   // Superkrafter. time = sekunder, hold = så länge ställningen ska hållas
-  powers: { hold: 0.6, steps: 4, stepWindow: 2.2, flyga: { time: 5 }, snoboll: { time: 5 }, aka: {} },
+  // knee, foot, wrist = så mycket högre det ena benet (eller handen) ska vara för att räknas som ett steg, i kroppslängder
+  // Banan är fri i calm sekunder när kraften är redo, och igen var calmEvery sekund tills den används
+  powers: { hold: 0.45, steps: 4, stepWindow: 2.6, knee: 0.045, foot: 0.07, wrist: 0.12, calm: 4.5, calmEvery: 12, flyga: { time: 5 }, snoboll: { time: 5 }, aka: {} },
   // Färdmedel: farten ökar hela tiden tills man kör in i ett hinder. accel = m/s varje sekund, vanligt är 0,03.
   // Hindren kommer tätare, men aldrig tätare än minGap och minCombo sekunder, så att det går att hinna landa.
   ride: { kinds: ['skateboard', 'hoverboard', 'kickbike', 'cykel', 'inlines'], accel: 0.5, maxSpeed: 50, minGap: 1.0, minCombo: 0.85 },
@@ -40,6 +42,7 @@ export const CONFIG = {
     JUMP_END: 0.55, DUCK_END: 0.67, LANE_DEAD: 0.16, // var rörelsen räknas som avslutad, del av gränsen
     GRAVITY: 8.5,         // fallrörelse i kroppslängder/s², för att förutse hoppets höjd
     EARLY_SPEED: 0.8,     // minsta fart uppåt för att känna igen ett hopp i förväg
+    REST_AFTER: 1.2, REST_RANGE: 0.035, REST_MAX: 0.25, // står barnet stilla så länge på en ny höjd blir den det nya normalläget
     LANE_MAX: 0.20,       // filgränsen ligger aldrig längre från mitten än så (andel av bildbredden)
     TORSO_TO_BODY: 2.5,   // kroppslängd ≈ bål × 2,5 när fötterna inte syns
     MIN_VISIBILITY: 0.5, LOST_AFTER: 0.9,
@@ -48,7 +51,7 @@ export const CONFIG = {
   // Övningen: gränsen sätts till en andel av vad barnet visar, inom rimliga värden
   practice: { SHARE: 0.55, TIMEOUT: 14, jump: [0.05, 0.14], duck: [0.09, 0.22], lane: [0.12, 0.30] },
 
-  hit: { EARLY: 0.4, LATE: 0.12 },     // tidsmarginal runt hindret, väger upp kamerans fördröjning
+  hit: { EARLY: 0.4, LATE: 0.18 },     // tidsmarginal runt hindret, väger upp kamerans fördröjning
   jump: { HEIGHT: 1.55, TIME: 0.78 },
   mediapipe: { bundle: '/vendor/mediapipe/vision_bundle.mjs', loader: '/vendor/mediapipe/vision_wasm_internal.js',
     wasm: '/vendor/mediapipe/vision_wasm_internal.wasm', model: '/vendor/mediapipe/pose_landmarker_lite.task' },

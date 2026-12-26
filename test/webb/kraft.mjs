@@ -13,6 +13,9 @@ try {
     await load(); await page.waitForTimeout(400); await shot('redo'); await page.evaluate(n => { P.power = n; }, name); await page.waitForFunction(n => snospurten.game.power?.name === n, name, { timeout: 8000 }); await page.waitForTimeout(1800); await shot(name);
     await page.waitForFunction(() => !snospurten.game.power, null, { timeout: 12000 }); const s = await ev(() => ({ hearts: snospurten.game.hearts, plus: snospurten.game.total - before.total, eta: -snospurten.game.rows.find(r => !r.done).z / snospurten.game.speed })); console.log(name, s); assert.ok(s.plus >= 1 && s.eta > 1); assert.equal(s.hearts, 3);
   }
+  // Kraften är redo men barnet gör ingenting: fri bana, och försöket hamnar i loggen
+  await load(); await page.waitForTimeout(300); const free = await ev(() => { const z = snospurten.game.rows.filter(r => !r.done).map(r => -r.z / snospurten.game.speed).filter(s => s > 1.3); return Math.min(...z); }); console.log('fri bana, s', free); assert.ok(free > 3.5);
+  assert.deepEqual(await ev(() => snospurten.game.tally.tries.map(x => x.used)), ['flyga', 'snoboll']);
   console.log('logg', await ev(() => JSON.stringify(snospurten.game.tally)));
   // Paus i vänster fil, tillbaka i mitten: figuren ska stå i mitten och tiden vänta på 3-2-1
   await ev(() => { P.play = false; P.goal = -0.38; snospurten.game.hearts = 3; snospurten.game.safeUntil = 1e9; }); await page.waitForFunction(() => snospurten.player.lane === 0); await page.keyboard.press('Escape'); await ev(() => { P.goal = 0; }); await page.waitForFunction(() => snospurten.reader.lane === 1);

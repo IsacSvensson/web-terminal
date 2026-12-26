@@ -84,13 +84,15 @@ docker compose up -d
 3. Tryck på *Jag är redo*, eller håll upp båda händerna över huvudet i en sekund. Stå still i tre sekunder.
 4. Första gången kommer en övning med två hopp, en duckning och steg åt sidorna. Den ställer in gränserna.
 
-**Stjärnor.** Små stjärnor tas genom att stå i rätt fil. De stora sitter högt och tas med handen på samma sida. När mätaren är full visas *Superkraft!* och barnet väljer genom att göra rörelsen:
+**Stjärnor.** Små stjärnor tas genom att stå i rätt fil. De stora sitter högt och tas genom att sträcka upp en hand i rätt fil. När mätaren är full visas *Superkraft!* och barnet väljer genom att göra rörelsen:
 
 | Superkraft | Rörelse | Vad händer |
 |---|---|---|
-| Flyg | Armarna rakt ut i cirka en halv sekund | Figuren flyger över hindren i minst 5 sekunder |
-| Jättesnöboll | Spring på stället med höga knän, fyra steg | En snöboll krossar hindren i minst 5 sekunder. I djungeln är det en stenbumling. Knäna måste synas i bild. |
+| Flyg | Armarna rakt ut i en knapp halv sekund | Figuren flyger över hindren i minst 5 sekunder |
+| Jättesnöboll | Spring på stället, fyra steg | En snöboll krossar hindren i minst 5 sekunder. I djungeln är det en stenbumling. Syns inte knäna räknas armarnas pendling i stället. |
 | Färdmedel | Händerna på huvudet i cirka en halv sekund, som en hjälm | Skateboard, hoverboard, kickbike, cykel eller inlines. Farten ökar hela tiden tills man kör in i ett hinder. Då försvinner färdmedlet i stället för ett hjärta, och farten går tillbaka till den vanliga. |
+
+När superkraften är redo är banan fri i några sekunder, så att barnet hinner göra rörelsen. Det upprepas var tolfte sekund tills kraften används.
 
 **Turas om.** Välj flera spelare i menyn. Efter varje runda håller nästa barn upp händerna, och kameran ställs in på nytt av sig själv.
 
@@ -107,7 +109,7 @@ Tangenter: pilar eller WASD, mellanslag hoppar, 1–3 startar superkrafterna, Es
 
 ## Förbättra spelet med loggen
 
-Föräldrasidan har en knapp som laddar ned loggen: varje runda, varje hinder och hur kroppen rörde sig runt missarna. Smeknamn och bilder är inte med. Lägg inte filen i git.
+Föräldrasidan har en knapp som laddar ned loggen: varje runda, varje hinder och hur kroppen rörde sig runt missarna. För varje försök att starta en superkraft sparas också hur mycket ben och händer rörde sig och om de syntes i bild. Smeknamn och bilder är inte med. Lägg inte filen i git.
 
 ## Utveckling
 

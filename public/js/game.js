@@ -24,7 +24,7 @@ export function resetRound({ key = 'tid-90-lagom', auto = false, demo = false, l
   g.stars.forEach(s => giveStar(s.mesh));
   const mode = modeFrom(key), d = mode.at(0);
   Object.assign(g, { mode, auto, planner: new Planner(), recorder: auto ? null : new Recorder(limits), rows: [], time: 0, left: mode.seconds, speed: d.speed, nextZ: -d.speed * 3.4, level: 1,
-    score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: mode.hearts, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo, stars: [], energy: 0, power: null, ride: null, tally: { stars: 0, starsTotal: 0, hands: 0, handsTotal: 0, flyga: 0, snoboll: 0, aka: 0, waits: [], rides: [] }, readyAt: 0 });
+    score: 0, streak: 0, best: 0, cleared: 0, total: 0, hearts: mode.hearts, heartCount: 0, safeUntil: 0, waiting: false, shake: 0, demo, stars: [], energy: 0, power: null, ride: null, tally: { stars: 0, starsTotal: 0, hands: 0, handsTotal: 0, flyga: 0, snoboll: 0, aka: 0, waits: [], rides: [], tries: [], handMiss: [] }, readyAt: 0, calmAt: 0 });
   Object.assign(player, { lane, airT: -1, duckKey: false, duckCam: false, duckUntil: 0, stumble: 0, lastAir: -9, lastDuck: -9, fly: 0, handAt: [-9, -9] });
   g.planner.lane = lane; g.planner.maybe = [lane];
   setTheme(mode.climb && !auto ? env.themes[0] : env.start);
@@ -51,13 +51,13 @@ function moveStars(dist) {
     s.z += dist;
     const x = CONFIG.laneX[s.lane] + s.side * 0.75; s.mesh.position.set(x, (s.side ? 2.45 : 1.05) + p.fly * 3.4, s.z); s.mesh.rotation.y += dist * 0.25;
     if (s.done || s.z < -0.3) continue;
-    const inLane = Math.abs(p.x - CONFIG.laneX[s.lane]) < 1.1, hand = !g.byCamera || g.time - p.handAt[s.side < 0 ? 0 : 1] < 0.4;
+    const inLane = Math.abs(p.x - CONFIG.laneX[s.lane]) < 1.1, hand = !g.byCamera || g.time - Math.max(...p.handAt) < CONFIG.stars.handTime;   // vilken hand som helst duger
     if (inLane && (!s.side || hand)) {
       s.done = true; s.mesh.visible = false; g.tally[s.side ? 'hands' : 'stars']++;
       const c = CONFIG.stars; g.score += s.side ? c.handPoints : c.points; sound.star(s.side ? 7 : s.n * 2); burst(x, s.mesh.position.y, 0, s.side ? 16 : 6, ['#ffd166', '#fff3c4'], 3);
-      if (!g.power && g.energy < c.full) { g.energy = Math.min(c.full, g.energy + (s.side ? c.handEnergy : 1)); if (g.energy >= c.full) { g.readyAt = g.time; sound.ready(); on.ready(); } }
+      if (!g.power && g.energy < c.full) { g.energy = Math.min(c.full, g.energy + (s.side ? c.handEnergy : 1)); if (g.energy >= c.full) { g.readyAt = g.time; g.calmAt = 0; sound.ready(); on.ready(); } }
       on.star(s); on.score();
-    } else if (s.z > g.speed * 0.15) s.done = true;                    // passerad
+    } else if (s.z > g.speed * 0.15) { s.done = true; if (s.side && g.byCamera && g.tally.handMiss.length < 20) g.tally.handMiss.push([inLane ? 1 : 0, +Math.min(9, g.time - Math.max(...p.handAt)).toFixed(1)]); }                    // passerad
   }
   while (g.stars[0]?.z > 8) giveStar(g.stars.shift().mesh);
 }
@@ -69,9 +69,18 @@ export function usePower(name) {
   g.energy = 0; if (name !== 'aka') g.power = { name, t: 0, time: CONFIG.powers[name].time }; g.tally[name]++; g.tally.waits.push(+(g.time - g.readyAt).toFixed(1));
   if (name === 'flyga') player.airT = -1;
   if (name === 'aka') { g.ride = { name: pick(CONFIG.ride.kinds.filter(k => k !== lastRide)), boost: 0, t: 0, top: g.speed }; lastRide = g.ride.name; }
+  clearAhead(1.2, 2.2);                                                      // efter den fria banan ska det hända något igen
   sound.power(); burst(player.x, 1, 0, 40, ['#ffd166', '#ffffff', '#8fd0ff'], 7); name === 'aka' ? on.ride(g.ride.name) : on.power(name); on.score();
   return true;
 }
+/* Tar bort hinder och stjärnor längre bort än from sekunder. Nästa hinder kommer om next sekunder. */
+function clearAhead(from, next) {
+  const g = game, ahead = x => !x.done && x.z < -g.speed * from;
+  g.rows.filter(ahead).forEach(x => x.items.forEach(giveBack)); g.rows = g.rows.filter(x => !ahead(x));
+  g.stars.filter(ahead).forEach(x => giveStar(x.mesh)); g.stars = g.stars.filter(x => !ahead(x));
+  Object.assign(g.planner, { lane: player.lane, maybe: [player.lane], force: null }); g.nextZ = -g.speed * next;
+}
+
 /* Färdmedel: åks tills man kör in i ett hinder. Farten ökar hela tiden och går sedan tillbaka till den vanliga. */
 let lastRide = '';
 function moveRide(dt, base) {
@@ -80,12 +89,10 @@ function moveRide(dt, base) {
   return withRide(base, r.boost);
 }
 function endRide() {
-  const g = game, r = g.ride, ahead = x => !x.done && x.z < -0.5; g.ride = null;
-  // Hindren framför var utplacerade för den höga farten. De byts mot nya med vanligt avstånd.
-  g.rows.filter(ahead).forEach(x => x.items.forEach(giveBack)); g.rows = g.rows.filter(x => !ahead(x));
-  g.stars.filter(ahead).forEach(x => giveStar(x.mesh)); g.stars = g.stars.filter(x => !ahead(x));
-  Object.assign(g.planner, { lane: player.lane, maybe: [player.lane], force: null }); g.nextZ = -Math.max(24, g.speed);
-  game.tally.rides.push([r.name, +r.t.toFixed(1), +r.top.toFixed(1)]); on.ride(null); }
+  const g = game, r = g.ride; g.ride = null;
+  clearAhead(0.06, Math.max(24, g.speed) / g.speed);   // hindren framför var utplacerade för den höga farten
+  game.tally.rides.push([r.name, +r.t.toFixed(1), +r.top.toFixed(1)]); on.ride(null);
+}
 
 function runPower(dt) {
   const g = game, w = g.power; if (!w) return;
@@ -155,6 +162,8 @@ export function step(dt) {
     for (const o of r.items) { o.position.z = r.z; if (r.type === 'high' && r.z > 0.2 && o.visible) setFade(o, 1 - smooth(0.2, 2.6, r.z)); if (kinds[o.userData.kind].roll) o.children.forEach(m => { m.rotation.x += dt * (g.speed * 0.25 + 4); }); }
   }
   g.nextZ += dist;
+  // Fri bana medan barnet gör superkraftens rörelse
+  if (powerReady() && g.byCamera && g.time >= g.calmAt) { g.calmAt = g.time + CONFIG.powers.calmEvery; clearAhead(1.2, CONFIG.powers.calm); }
   moveStars(dist);
   while (!g.demo && g.nextZ > -CONFIG.viewDistance && (g.auto || -g.nextZ / g.speed < g.left - 0.6)) addRow(); // inget hinder efter att tiden är slut
   if (g.auto) autopilot();

@@ -93,10 +93,11 @@ test('nästa hinder går att klara i ett steg, med eller utan stjärnorna', () =
       if (r.star) { r.star.side ? hands++ : stars++; if (r.star.side) assert.ok(r.gapAfter >= 2); assert.equal(p.force, null); } } assert.ok(stars > 1000 && hands > 200); }
 });
 /* Kropp med armar och knän */
-function figure({ scale = 1, arms = 'ner', knee = 0, up = 0, down = 0 } = {}) {
+function figure({ scale = 1, arms = 'ner', knee = 0, up = 0, down = 0, lift = 0.2, legs = true, swing = 0 } = {}) {
   const H = 0.55 * scale, a = 4 / 3, r = () => (Math.random() - 0.5) * 0.008 * H, p = (dx, y) => ({ x: 0.5 + dx * H / a + r(), y: 0.35 + (y - up) * H + r(), visibility: 0.95 }), d = down, l = Array.from({ length: 33 }, () => p(0, -0.2 + d));
   const w = { ner: [0.2, 0.4], flyga: [0.45, 0.02], aka: [0.07, -0.27], uppe: [0.18, -0.45], vh: null }[arms], hip = 0.38 + d * 0.75;
-  Object.assign(l, { 7: p(0.06, -0.22 + d), 8: p(-0.06, -0.22 + d), 11: p(0.13, d), 12: p(-0.13, d), 15: w ? p(w[0], w[1] + d) : p(0.2, -0.4), 16: w ? p(-w[0], w[1] + d) : p(-0.2, 0.4), 23: p(0.08, hip), 24: p(-0.08, hip), 25: p(0.08, 0.68 + d * 0.3 - (knee < 0 ? 0.2 : 0)), 26: p(-0.08, 0.68 + d * 0.3 - (knee > 0 ? 0.2 : 0)), 27: p(0.08, 1), 28: p(-0.08, 1) });
+  Object.assign(l, { 7: p(0.06, -0.22 + d), 8: p(-0.06, -0.22 + d), 11: p(0.13, d), 12: p(-0.13, d), 15: w ? p(w[0], w[1] + d) : p(0.2, -0.4), 16: w ? p(-w[0], w[1] + d) : p(-0.2, 0.4), 23: p(0.08, hip), 24: p(-0.08, hip), 25: p(0.08, 0.68 + d * 0.3 - (knee < 0 ? lift : 0)), 26: p(-0.08, 0.68 + d * 0.3 - (knee > 0 ? lift : 0)), 27: p(0.08, 1), 28: p(-0.08, 1) });
+  if (!legs) for (const i of [25, 26, 27, 28]) l[i].visibility = 0.1; if (swing) { l[15].y -= swing * H; l[16].y += swing * H; }
   return measure(l, a);
 }
 for (const scale of [1, 0.5]) test(`superkrafter känns igen, kroppsstorlek ${scale}`, () => {
@@ -111,4 +112,22 @@ test('färdmedel: farten ökar snabbare än vanligt men banan går alltid att kl
   assert.ok(c.accel > 4 * CONFIG.climb.speed.step / CONFIG.climb.levelTime);
   for (const t of [0, 100, 600]) { const base = m.at(t); let b = 0, last = base.speed; for (let s = 0; s < 200; s++) { b = rideBoost(b, base.speed, 1); const d = withRide(base, b); assert.ok(d.speed >= last && d.speed <= c.maxSpeed + 1e-9); assert.ok(d.gap >= c.minGap - 1e-9 && d.gap <= base.gap); assert.ok(!base.combo || d.comboGap >= c.minCombo - 1e-9); last = d.speed; } assert.equal(last, c.maxSpeed); }
   assert.equal(withRide(m.at(50), 0).speed, m.at(50).speed);
+});
+
+test('superkrafter: små steg, dolda knän och otydliga bilder räcker, men inte vanliga rörelser', () => {
+  const go = (fn, sec = 3) => { const r = new PowerReader(); let n = 0; for (let t = 0; t < sec; t += 1 / 20) { const f = r.update(figure({ scale: 0.6, ...fn(t, n++) }), 1 / 20); if (f) return f; } return null; }, run = t => (Math.sin(t * 9) > 0 ? 1 : -1);
+  assert.equal(go(t => ({ knee: run(t), lift: 0.07 })), 'snoboll', 'låga knän');
+  assert.equal(go(t => ({ legs: false, swing: 0.1 * run(t) })), 'snoboll', 'armarna pendlar när knäna inte syns');
+  for (const arms of ['flyga', 'aka']) assert.equal(go((t, n) => ({ arms: n % 5 === 4 ? 'ner' : arms })), arms, 'var femte bild otydlig');
+  assert.equal(go(t => ({ knee: t < 0.3 ? 1 : t < 0.6 ? -1 : 0, lift: 0.1 })), null, 'ett kliv åt sidan');
+  assert.equal(go(() => ({ legs: false })), null); assert.equal(go(t => ({ knee: run(t), lift: 0.015 })), null, 'stå och gunga');
+  const r = new PowerReader(); for (let i = 0; i < 400; i++) r.update(figure({}), 1 / 30); const s = r.summary(null); assert.equal(s.used, null); assert.equal(s.legs, 1); assert.ok(JSON.stringify(s).length < 3000);
+});
+
+test('normalläget rättas när barnet har flyttat sig efter kalibreringen', () => {
+  const run = (off, plan) => { const r = new PoseReader(); r.setBase({ x: 0.5, y: 0.35, hipY: 0.55, body: 0.6, hips: true, feet: true, aspect: 4 / 3 }); const out = []; let t = 0;
+    for (const [sec, fn] of plan) for (let s = 0; s < sec; s += 1 / 14, t += 1 / 14) { const h = off + fn(s); const m = { x: 0.5, y: 0.35 - h * 0.6, hipY: 0.55 - h * 0.6, body: 0.6, hips: true, feet: true, aspect: 4 / 3 }; const x = r.update(m, t, 1 / 14); out.push({ t, ...x }); } return { r, out }; };
+  const still = () => 0, hop = s => Math.max(0, 0.2 * Math.sin(s * 7)), n = o => o.filter(x => x.jumped).length;
+  for (const off of [-0.14, 0.16, -0.2]) { const { r, out } = run(off, [[2.5, still], [0.45, hop], [0.6, still]]); assert.ok(Math.abs(r.rise) < 0.03, `${off}: ${r.rise}`); assert.equal(n(out.filter(x => x.t > 2.4)), 1, 'hoppet räknas'); assert.equal(r.rebased, 1); }
+  const deep = run(0, [[2, still], [2.5, () => -0.4], [0.5, still]]); assert.ok(deep.out.filter(x => x.t > 2.3 && x.t < 4.4).every(x => x.ducking), 'djup duckning hålls'); assert.equal(deep.r.rebased, 0); assert.equal(n(deep.out), 0);
 });
