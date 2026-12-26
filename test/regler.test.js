@@ -128,6 +128,6 @@ test('normalläget rättas när barnet har flyttat sig efter kalibreringen', () 
   const run = (off, plan) => { const r = new PoseReader(); r.setBase({ x: 0.5, y: 0.35, hipY: 0.55, body: 0.6, hips: true, feet: true, aspect: 4 / 3 }); const out = []; let t = 0;
     for (const [sec, fn] of plan) for (let s = 0; s < sec; s += 1 / 14, t += 1 / 14) { const h = off + fn(s); const m = { x: 0.5, y: 0.35 - h * 0.6, hipY: 0.55 - h * 0.6, body: 0.6, hips: true, feet: true, aspect: 4 / 3 }; const x = r.update(m, t, 1 / 14); out.push({ t, ...x }); } return { r, out }; };
   const still = () => 0, hop = s => Math.max(0, 0.2 * Math.sin(s * 7)), n = o => o.filter(x => x.jumped).length;
-  for (const off of [-0.14, 0.16, -0.2]) { const { r, out } = run(off, [[2.5, still], [0.45, hop], [0.6, still]]); assert.ok(Math.abs(r.rise) < 0.03, `${off}: ${r.rise}`); assert.equal(n(out.filter(x => x.t > 2.4)), 1, 'hoppet räknas'); assert.equal(r.rebased, 1); }
+  for (const off of [-0.14, 0.16, -0.2, 0.285]) { const { r, out } = run(off, [[2.5, still], [0.45, hop], [0.6, still]]); assert.ok(Math.abs(r.rise) < 0.03, `${off}: ${r.rise}`); assert.equal(n(out.filter(x => x.t > 2.4)), 1, 'hoppet räknas'); assert.equal(r.rebased, 1); }
   const deep = run(0, [[2, still], [2.5, () => -0.4], [0.5, still]]); assert.ok(deep.out.filter(x => x.t > 2.3 && x.t < 4.4).every(x => x.ducking), 'djup duckning hålls'); assert.equal(deep.r.rebased, 0); assert.equal(n(deep.out), 0);
 });

@@ -126,11 +126,13 @@ export class PoseReader {
       if (m.feet === b.feet && Math.abs(m.body / b.body - 1) < 0.2) b.body += (m.body - b.body) * dt / 8;
     }
     /* Har barnet flyttat sig efter kalibreringen står det stilla på fel höjd. Då räknas varken hopp eller duckningar rätt,
-       så normalläget flyttas dit. En djup duckning som hålls kvar ligger utanför REST_MAX. */
+       så normalläget flyttas dit. En djup duckning som hålls kvar ligger utanför REST_MAX.
+       Uppåt är gränsen högre, för ingen kan sväva stilla i luften. Kroppslängden följer med om barnet gått närmare eller längre bort. */
     if (this.restY === null || Math.abs(m.y - this.restY) > c.REST_RANGE * b.body) { this.restY = m.y; this.restSince = t; this.resting = false; }
-    else if (t - this.restSince > c.REST_AFTER && Math.abs(this.rise) < c.REST_MAX && (this.resting || Math.abs(this.rise) > 0.045)) {
+    else if (t - this.restSince > c.REST_AFTER && this.rise > -c.REST_MAX && this.rise < c.REST_UP && (this.resting || Math.abs(this.rise) > 0.045)) {
       if (!this.resting) { this.resting = true; this.rebased++; }
       const k = Math.min(1, dt / 0.25); b.y += (m.y - b.y) * k; if (m.hips) b.hipY += (m.hipY - b.hipY) * k;
+      if (m.feet === b.feet && m.body > b.body * 0.6 && m.body < b.body * 1.7) b.body += (m.body - b.body) * k;
     }
     return { jumped: this.jumping && !was.jumping, laneChanged: this.lane !== was.lane, lane: this.lane, ducking: this.ducking };
   }

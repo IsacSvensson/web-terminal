@@ -1,6 +1,6 @@
 /* Alla värden som är tänkta att justeras. Tider i sekunder, avstånd i meter. */
 export const CONFIG = {
-  version: '2.4.0',
+  version: '2.4.1',
   laneX: [-2.4, 0, 2.4],               // banans tre filer: Vänster, Mitten, Höger
   viewDistance: 105,                   // så långt fram ställs hindren ut
   points: 10,
@@ -42,7 +42,7 @@ export const CONFIG = {
     JUMP_END: 0.55, DUCK_END: 0.67, LANE_DEAD: 0.16, // var rörelsen räknas som avslutad, del av gränsen
     GRAVITY: 8.5,         // fallrörelse i kroppslängder/s², för att förutse hoppets höjd
     EARLY_SPEED: 0.8,     // minsta fart uppåt för att känna igen ett hopp i förväg
-    REST_AFTER: 1.2, REST_RANGE: 0.035, REST_MAX: 0.25, // står barnet stilla så länge på en ny höjd blir den det nya normalläget
+    REST_AFTER: 1.2, REST_RANGE: 0.035, REST_MAX: 0.25, REST_UP: 0.6, // står barnet stilla så länge på en ny höjd blir den det nya normalläget
     LANE_MAX: 0.20,       // filgränsen ligger aldrig längre från mitten än så (andel av bildbredden)
     TORSO_TO_BODY: 2.5,   // kroppslängd ≈ bål × 2,5 när fötterna inte syns
     MIN_VISIBILITY: 0.5, LOST_AFTER: 0.9,
